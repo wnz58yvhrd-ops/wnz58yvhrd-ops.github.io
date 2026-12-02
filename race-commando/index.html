@@ -523,7 +523,14 @@ const PILOTS = [
   { id: 't1664', name: 'T-1664', veh: 'Moto', model: 'moto', col: '#9aa0aa', spd: 1.03, acc: 1.06, han: 1.15, wgt: 0.7 },
   { id: 'general', name: 'Le Général', veh: 'Mini-tank', model: 'tank', col: '#b0201a', spd: 0.94, acc: 0.85, han: 0.82, wgt: 1.6 }
 ];
-const FRAMES = {};
+const FRAMES = {}, PORT = {};
+function buildPortraits() {
+  for (const pl of PILOTS) {
+    const f = FRAMES[pl.id][NF / 2], g = f.getContext('2d'), d = g.getImageData(0, 0, f.width, f.height).data;
+    let top = 0; outer: for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (d[(y * f.width + x) * 4 + 3] > 100) { top = y; break outer; }
+    const c = cnv(26, 22); c.getContext('2d').drawImage(f, f.width / 2 - 13, top, 26, 22, 0, 0, 26, 22); PORT[pl.id] = c;
+  }
+}
 
 /* =====================================================================
    CIRCUIT « CAMP MILITAIRE » — texture 1024 × 1024
@@ -554,18 +561,22 @@ function buildTrack() {
   for (let i = 0; i < NCL; i++) { let da = CL[(i + 18) % NCL].a - CL[i].a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283; CL[i].curv = Math.abs(da); }
 
   const c = cnv(MAP, MAP), g = c.getContext('2d'), R = rng(1664);
-  // sol : terre + herbe
-  const id = g.createImageData(MAP, MAP), d = id.data;
-  for (let i = 0; i < MAP * MAP; i++) { const v = R(); const base = v < 0.6 ? [138, 114, 72] : v < 0.85 ? [150, 126, 82] : [118, 96, 58]; d[i * 4] = base[0]; d[i * 4 + 1] = base[1]; d[i * 4 + 2] = base[2]; d[i * 4 + 3] = 255; }
-  g.putImageData(id, 0, 0);
-  for (let b = 0; b < 70; b++) { const x = R() * MAP, y = R() * MAP, rx = 30 + R() * 70, ry = 20 + R() * 50; g.fillStyle = R() < 0.5 ? '#5f7e30' : '#6e8a36'; g.beginPath(); g.ellipse(x, y, rx, ry, R() * 3, 0, 6.283); g.fill(); }
-  for (let k = 0; k < 2500; k++) px(g, R() < 0.5 ? '#4e6e26' : '#86a646', R() * MAP, R() * MAP, 2, 2);
+  // sol : pelouse tondue en damier, façon cartoon
+  for (let y = 0; y < MAP; y += 32) for (let x = 0; x < MAP; x += 32) { g.fillStyle = ((x + y) >> 5) & 1 ? '#5cb83a' : '#4fa832'; g.fillRect(x, y, 32, 32); }
+  for (let k = 0; k < 7000; k++) px(g, R() < 0.5 ? '#43962a' : '#72cc4e', R() * MAP, R() * MAP, 2, 1);
+  for (let b = 0; b < 24; b++) { const x = R() * MAP, y = R() * MAP, rx = 24 + R() * 50, ry = 16 + R() * 30, r0 = R() * 3; g.fillStyle = '#cfa868'; g.beginPath(); g.ellipse(x, y, rx + 3, ry + 3, r0, 0, 6.283); g.fill(); g.fillStyle = '#e6c888'; g.beginPath(); g.ellipse(x, y, rx, ry, r0, 0, 6.283); g.fill(); }
+  for (let k = 0; k < 500; k++) { const x = R() * MAP, y = R() * MAP; px(g, ['#ffe040', '#ff6a8a', '#ffffff', '#7ab8ff'][(R() * 4) | 0], x, y, 2, 2); px(g, '#2e7a1e', x, y + 2, 2, 1); }
   const path = (w, col, dash) => { g.lineWidth = w; g.strokeStyle = col; g.lineJoin = 'round'; g.setLineDash(dash || []); g.beginPath(); CL.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.closePath(); g.stroke(); g.setLineDash([]); };
-  path(ROADW + 16, '#e8c020'); path(ROADW + 16, '#1a1a1a', [12, 12]);
-  path(ROADW, '#5e5240');
-  // traces de pneus
-  for (const off of [-22, -12, 12, 22]) { g.strokeStyle = 'rgba(40,32,22,.35)'; g.lineWidth = 2; g.beginPath(); CL.forEach((p, i) => { const x = p.x + p.nx * off, y = p.y + p.ny * off; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.closePath(); g.stroke(); }
-  for (let k = 0; k < 1800; k++) { const p = CL[(R() * NCL) | 0], o = (R() - 0.5) * ROADW * 0.9; px(g, R() < 0.5 ? '#6a5c48' : '#504436', p.x + p.nx * o, p.y + p.ny * o, 2, 1); }
+  path(ROADW + 20, '#f4f4f4'); path(ROADW + 20, '#e0281e', [14, 14]);
+  path(ROADW + 2, '#f4f4f4');
+  path(ROADW - 4, '#6c6c78');
+  for (let k = 0; k < 5000; k++) { const p = CL[(R() * NCL) | 0], o = (R() - 0.5) * (ROADW - 8); px(g, R() < 0.5 ? '#7c7c88' : '#5e5e6a', p.x + p.nx * o, p.y + p.ny * o, 2, 1); }
+  // flèches blanches peintes dans les virages
+  for (let i = 0; i < NCL; i += 22) {
+    const q = CL[(i + 6) % NCL]; if (q.curv < 0.45) continue;
+    const p = CL[i]; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = '#f4f4f4';
+    g.fillRect(-14, -3, 14, 6); g.beginPath(); g.moveTo(0, -10); g.lineTo(12, 0); g.lineTo(0, 10); g.fill(); g.restore();
+  }
   // ligne d'arrivée en damier
   { const p = CL[0]; g.save(); g.translate(p.x, p.y); g.rotate(p.a); for (let i = -5; i < 5; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) & 1 ? '#111' : '#f4f4f4'; g.fillRect(j * 8 - 8, i * 8, 8, 8); } g.restore(); }
   // bandes d'accélération
@@ -598,6 +609,23 @@ function nearestCL(x, y, hint) {
 let SCEN = [];
 const BB = {};
 function makeBillboards() {
+  // arbre rond cartoon
+  { const c = cnv(48, 66), g = c.getContext('2d'), circ = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); };
+    px(g, '#7a4e2a', 20, 36, 8, 30); px(g, '#5a361a', 20, 36, 2, 30); px(g, '#9a6a3a', 26, 36, 2, 30);
+    circ(24, 24, 17, '#2a7e1c'); circ(13, 31, 11, '#2a7e1c'); circ(35, 31, 11, '#2a7e1c');
+    circ(22, 20, 14, '#43a828'); circ(13, 28, 8, '#43a828'); circ(32, 26, 9, '#43a828');
+    circ(18, 14, 5, '#86dc56'); circ(29, 17, 3, '#86dc56'); circ(11, 26, 3, '#86dc56');
+    BB.tree = outline(c, [20, 50, 14]); }
+  // buisson
+  { const c = cnv(34, 20), g = c.getContext('2d'), circ = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); };
+    circ(9, 13, 7, '#2a7e1c'); circ(17, 10, 9, '#2a7e1c'); circ(26, 13, 7, '#2a7e1c'); circ(16, 8, 6, '#43a828'); circ(9, 11, 4, '#43a828'); circ(25, 11, 4, '#43a828');
+    px(g, '#ff4a6a', 12, 8, 2, 2); px(g, '#ffe040', 22, 9, 2, 2); px(g, '#ff4a6a', 18, 13, 2, 2);
+    BB.bush = outline(c, [20, 50, 14]); }
+  // fanion
+  { const c = cnv(22, 50), g = c.getContext('2d');
+    px(g, '#d0d0d0', 2, 2, 2, 48); px(g, '#8a8a8a', 2, 2, 1, 48);
+    for (let y = 0; y < 14; y++) { const w = Math.round(18 * (1 - y / 14)); px(g, y < 5 ? '#e0281e' : y < 9 ? '#ffe040' : '#2a7fe0', 4, 3 + y, w, 1); }
+    BB.flag = outline(c, [20, 20, 30]); }
   // palmier
   { const c = cnv(36, 70), g = c.getContext('2d');
     for (let y = 20; y < 70; y++) { const x = 17 + Math.round(Math.sin(y * 0.08) * 2); px(g, y % 6 < 3 ? '#7a5a34' : '#5e4426', x, y, 4, 1); }
@@ -606,8 +634,8 @@ function makeBillboards() {
     px(g, '#6a4a2a', 16, 19, 5, 4); BB.palm = outline(c, [20, 30, 12]); }
   // tente
   { const c = cnv(64, 40), g = c.getContext('2d');
-    for (let y = 2; y < 22; y++) { const t = (y - 2) / 20; px(g, t < 0.5 ? '#8ea456' : '#6f8644', 10 - 8 * t, y, 44 + 16 * t, 1); }
-    px(g, '#5a6e36', 2, 22, 60, 16); for (let x = 8; x < 60; x += 10) px(g, '#4a5c2c', x, 22, 1, 16);
+    for (let y = 2; y < 22; y++) { const t = (y - 2) / 20; px(g, t < 0.5 ? '#9ccc5a' : '#78ac44', 10 - 8 * t, y, 44 + 16 * t, 1); }
+    px(g, '#5e923a', 2, 22, 60, 16); for (let x = 8; x < 60; x += 10) px(g, '#4a7a2c', x, 22, 1, 16);
     for (let r = 0; r < 16; r++) px(g, '#1c2014', 32 - (2 + r * 0.6), 22 + r, 4 + r * 1.2, 1);
     BB.tent = outline(c, [30, 36, 20]); }
   // mirador
@@ -625,7 +653,7 @@ function makeBillboards() {
     [['#8a3524', '#c4604e'], ['#4a5d3a', '#7e9466'], ['#3d4f6b', '#7286a6']].forEach((col, i) => { const x = 1 + i * 8; px(g, col[0], x, 3, 7, 14); px(g, col[1], x, 2, 7, 2); px(g, '#140e0a', x, 8, 7, 1); px(g, '#140e0a', x, 12, 7, 1); });
     BB.barrels = outline(c, [20, 14, 10]); }
   // pneus empilés
-  { const c = cnv(20, 16), g = c.getContext('2d'); for (let r = 0; r < 3; r++) { px(g, '#161616', 2, 12 - r * 4, 16, 4); px(g, '#3a3a3a', 6, 13 - r * 4, 8, 2); } BB.tires = outline(c, [0, 0, 0]); }
+  { const c = cnv(20, 16), g = c.getContext('2d'); for (let r = 0; r < 3; r++) { px(g, r % 2 ? '#f4f4f4' : '#e0281e', 2, 12 - r * 4, 16, 4); px(g, '#1a1a1a', 7, 13 - r * 4, 6, 2); } BB.tires = outline(c, [0, 0, 0]); }
 }
 function makeArch() {
   const c = cnv(132, 64), g = c.getContext('2d');
@@ -638,7 +666,7 @@ function makeArch() {
 function buildScenery(R) {
   makeBillboards(); makeArch();
   SCEN = [];
-  const types = [['palm', 66, 4], ['tent', 30, 2], ['tower', 74, 1.2], ['bags', 12, 2.5], ['barrels', 14, 2], ['tires', 12, 2]];
+  const types = [['tree', 60, 4.5], ['bush', 15, 3], ['palm', 66, 1.5], ['tent', 30, 1.4], ['tower', 74, 0.7], ['bags', 12, 1.3], ['barrels', 14, 1], ['tires', 12, 1.4], ['flag', 40, 1.4]];
   const tot = types.reduce((s, t) => s + t[2], 0);
   const pickT = () => { let r = R() * tot; for (const t of types) { r -= t[2]; if (r <= 0) return t; } return types[0]; };
   for (let i = 0; i < NCL; i += 4 + ((R() * 5) | 0)) {
@@ -872,19 +900,25 @@ function update(dt) {
 let skyCache = null;
 function buildSky() {
   const w = 1024, h = HZ + 2, c = cnv(w, h), g = c.getContext('2d');
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a4a8a'); gr.addColorStop(0.55, '#e08a4a'); gr.addColorStop(1, '#f6c27a');
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a7fe0'); gr.addColorStop(0.7, '#7cc2ff'); gr.addColorStop(1, '#c4e8ff');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const R = rng(77);
-  for (let i = 0; i < 9; i++) { const x = R() * w, y = 8 + R() * h * 0.3; g.fillStyle = 'rgba(255,230,200,.5)'; for (let k = 0; k < 5; k++) g.fillRect(x + k * 6, y + (k % 2) * 2, 18, 4); }
-  // montagnes lointaines
-  g.fillStyle = '#6a5a7a'; g.beginPath(); g.moveTo(0, h);
-  for (let x = 0; x <= w; x += 8) g.lineTo(x, h - 18 - Math.abs(Math.sin(x * 0.013) * 20) - Math.abs(Math.sin(x * 0.041)) * 8);
+  // gros nuages cartoon
+  for (let i = 0; i < 11; i++) {
+    const cx = R() * w, cy = 10 + R() * h * 0.45, n = 4 + ((R() * 3) | 0);
+    const puffs = []; for (let k = 0; k < n; k++) puffs.push([cx + (k - n / 2) * 11 + R() * 4, cy - Math.sin(k / (n - 1) * Math.PI) * 8, 8 + R() * 7]);
+    g.fillStyle = '#b8d4ee'; for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x, y + 3, r, 0, 6.283); g.fill(); }
+    g.fillStyle = '#ffffff'; for (const [x, y, r] of puffs) { g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); }
+  }
+  // collines lointaines et proches
+  g.fillStyle = '#8fd070'; g.beginPath(); g.moveTo(0, h);
+  for (let x = 0; x <= w; x += 4) g.lineTo(x, h - 20 - Math.abs(Math.sin(x * 0.011)) * 18 - Math.abs(Math.sin(x * 0.031)) * 6);
   g.lineTo(w, h); g.fill();
-  // jungle et palmiers en ombre chinoise
-  g.fillStyle = '#2e3a24'; g.beginPath(); g.moveTo(0, h);
-  for (let x = 0; x <= w; x += 4) g.lineTo(x, h - 6 - Math.abs(Math.sin(x * 0.09)) * 5 - (R() * 2));
+  g.fillStyle = '#4fa23c'; g.beginPath(); g.moveTo(0, h);
+  for (let x = 0; x <= w; x += 4) g.lineTo(x, h - 10 - Math.abs(Math.sin(x * 0.023 + 1)) * 9);
   g.lineTo(w, h); g.fill();
-  for (let i = 0; i < 26; i++) { const x = R() * w, ht = 14 + R() * 12; g.fillRect(x, h - ht, 2, ht); for (let a = -2.8; a < 0; a += 0.55) { g.save(); g.translate(x + 1, h - ht); g.rotate(a); g.fillRect(0, -1, 8, 2); g.restore(); } }
+  // rangée d'arbres ronds
+  for (let x = 0; x < w; x += 7 + R() * 9) { const r = 4 + R() * 4, y = h - 4 - R() * 4; g.fillStyle = '#2e7a22'; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.fillStyle = '#4caf2a'; g.beginPath(); g.arc(x - 1, y - 1, r * 0.6, 0, 6.283); g.fill(); }
   skyCache = c;
 }
 function project(wx, wy) {
@@ -894,21 +928,21 @@ function project(wx, wy) {
   return { sx: BW / 2 + xr * sc, sy: HZ + CAMH * sc, sc, z };
 }
 const CAMH = 27;
-const OUT_A = 0xff3a5a6e, HAZE = [246, 194, 122];
+const OUT_A = 0xff3a5a6e, HAZE = [176, 222, 196];
 function renderGround() {
   const c = Math.cos(camA), s = Math.sin(camA);
   for (let y = HZ + 1; y < BH; y++) {
     const z = CAMH * F / (y - HZ);
     const cx = camX + c * z, cy = camY + s * z, stx = -s * z / F, sty = c * z / F;
     let wx = cx - stx * BW / 2, wy = cy - sty * BW / 2;
-    const fog = clamp((z - 260) / 600, 0, 0.85), nf = 1 - fog;
+    const fog = clamp((z - 340) / 700, 0, 0.6), nf = 1 - fog;
     const hr = HAZE[0] * fog, hg = HAZE[1] * fog, hb = HAZE[2] * fog;
     let o = y * BW;
     for (let x = 0; x < BW; x++, o++) {
       const tx = wx | 0, ty = wy | 0;
       let col;
       if (tx >= 0 && ty >= 0 && tx < MAP && ty < MAP) col = tex[ty * MAP + tx];
-      else col = ((tx >> 5) + (ty >> 5)) & 1 ? 0xff3e6a48 : 0xff467452;   // jungle hors carte
+      else col = ((tx >> 5) + (ty >> 5)) & 1 ? 0xff3ab85c : 0xff32a84f;   // pelouse hors carte
       if (fog > 0) { const r = col & 255, g2 = col >> 8 & 255, b = col >> 16 & 255; col = 0xff000000 | ((b * nf + hb) << 16) | ((g2 * nf + hg) << 8) | (r * nf + hr); }
       pix[o] = col; wx += stx; wy += sty;
     }
@@ -986,6 +1020,11 @@ function drawHUD() {
   pxText('/' + karts.length, 16 + (R === 1 ? 92 : 74), top + 30, 12, '#cfc4a4', 'left');
   pxText('TOUR ' + clamp(player.lap, 1, LAPS) + '/' + LAPS, VW - 14, top + 16, 11, '#fff', 'right');
   pxText(fmt(raceT), VW - 14, top + 36, 10, '#ffe27a', 'right');
+  // portraits des pilotes dans l'ordre du classement
+  { const order = karts.slice().sort((a, b) => a.rank - b.rank), pw = Math.min(40, (VW - 40) / 6), py = top + 64, x0 = VW / 2 - pw * 3;
+    ctx.imageSmoothingEnabled = false;
+    order.forEach((k, i) => { const x = x0 + i * pw; ctx.fillStyle = '#000'; ctx.fillRect(x, py, pw - 4, pw * 0.85); ctx.fillStyle = k === player ? '#f2c230' : k.pl.col; ctx.fillRect(x + 2, py + 2, pw - 8, pw * 0.85 - 4); ctx.drawImage(PORT[k.pl.id], x + 2, py + 2, pw - 8, pw * 0.85 - 4); if (k === player) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, py, pw - 4, pw * 0.85); } });
+  }
   // case objet
   const ix = VW / 2 - 26, iy = top;
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(ix, iy, 52, 52); ctx.strokeStyle = '#f2c230'; ctx.lineWidth = 3; ctx.strokeRect(ix, iy, 52, 52);
@@ -1009,7 +1048,7 @@ function drawHUD() {
   // compte à rebours et bannières
   if (countT > 0) {
     const n = Math.ceil(countT); if (n <= 3) {
-      const cx = VW / 2, cy = 150;
+      const cx = VW / 2, cy = 215;
       for (let i = 0; i < 3; i++) { ctx.fillStyle = '#111'; ctx.fillRect(cx - 66 + i * 46, cy - 70, 40, 40); ctx.fillStyle = 3 - n >= i ? '#e0362b' : '#3a1410'; ctx.beginPath(); ctx.arc(cx - 46 + i * 46, cy - 50, 15, 0, 6.283); ctx.fill(); }
       pxText(String(n), cx, cy + 30, 48, '#ffe27a');
     }
@@ -1125,6 +1164,7 @@ function loop(now) {
 }
 resize();
 for (const pl of PILOTS) FRAMES[pl.id] = buildFrames(MODELS[pl.model]());
+buildPortraits();
 buildTrack();
 startRace(true);
 (document.fonts && document.fonts.load ? document.fonts.load('8px "Press Start 2P"') : Promise.resolve()).then(() => { makeArch(); }).catch(() => {});
