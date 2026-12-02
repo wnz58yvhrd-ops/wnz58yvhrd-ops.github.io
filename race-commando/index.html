@@ -243,6 +243,7 @@ function sfx(n) {
     case 'stab': nzf({ type: 'bandpass', f0: 1600 * r, f1: 500, q: 0.9, dur: 0.08, vol: 0.32 }); tn({ f0: 220, f1: 90, dur: 0.08, vol: 0.2 }); break;
     case 'boom': boomSnd(false); break;
     case 'spin': tn({ f0: 760, f1: 140, dur: 0.55, vol: 0.14, type: 'sawtooth' }); nzf({ type: 'bandpass', f0: 2600, f1: 900, q: 3, dur: 0.55, vol: 0.22 }); break;
+    case 'shift': tn({ f0: 900, f1: 500, dur: 0.05, vol: 0.06, type: 'square' }); nzf({ type: 'highpass', f0: 2500, dur: 0.06, vol: 0.08 }); break;
     case 'bump': tn({ f0: 130, f1: 60, dur: 0.08, vol: 0.3 }); nzf({ f0: 900, dur: 0.06, vol: 0.2 }); break;
     case 'lap': [784, 988, 1175].forEach((f, i) => osc(f, 0.12, 'p25', 0.07, t + i * 0.08)); break;
     case 'final': [523, 659, 784, 1046, 784, 1046].forEach((f, i) => osc(f, 0.14, 'p25', 0.08, t + i * 0.09)); break;
@@ -446,23 +447,23 @@ function vline(m, a, b, t, c) { const n = Math.max(Math.abs(b[0] - a[0]), Math.a
 function kart(o) {
   const m = V(), B = o.body, D = o.dark, A = o.accent;
   // roues : arrière larges, avant plus fines, bien en dehors du châssis
-  cyl(m, 6, 6.5, 6.5, 10, 15, 15, o.rim); cyl(m, 6, 6.5, 6.5, -15, -10, -15, o.rim);
-  cyl(m, 30, 5, 5, 9, 12, 12, o.rim); cyl(m, 30, 5, 5, -12, -9, -12, o.rim);
+  cyl(m, 6, 6.5, 6.5, 13, 19, 19, o.rim); cyl(m, 6, 6.5, 6.5, -19, -13, -19, o.rim);
+  cyl(m, 30, 5, 5, 11, 15, 15, o.rim); cyl(m, 30, 5, 5, -15, -11, -15, o.rim);
   // essieux et plancher
-  box(m, 5, -10, 5, 7, 10, 6, '#3a3a40'); box(m, 29, -9, 4, 31, 9, 5, '#3a3a40');
+  box(m, 5, -13, 5, 7, 13, 6, '#3a3a40'); box(m, 29, -11, 4, 31, 11, 5, '#3a3a40');
   box(m, 2, -8, 3, 34, 8, 4, D);
   // pontons latéraux
   box(m, 9, -11, 4, 25, -7, 10, B); box(m, 9, 7, 4, 25, 11, 10, B); box(m, 9, -11, 10, 25, -7, 10, A); box(m, 9, 7, 10, 25, 11, 10, A); box(m, 12, -11, 6, 22, -11, 7, A); box(m, 12, 11, 6, 22, 11, 7, A);
   // nez qui s'affine vers l'avant + pare-chocs
   box(m, 25, -6, 4, 31, 6, 7, B); box(m, 32, -4, 4, 35, 4, 6, B); box(m, 25, -6, 7, 31, 6, 7, A);
-  box(m, 36, -9, 3, 37, 9, 4, '#a8a8b0'); box(m, 0, -12, 4, 1, 12, 5, '#a8a8b0');
+  box(m, 36, -9, 3, 37, 9, 4, '#a8a8b0'); box(m, 0, -10, 4, 1, 10, 5, '#a8a8b0');
   // moteur et échappements
   box(m, 3, -4, 5, 9, 4, 10, '#55555c'); box(m, 4, -3, 10, 8, 3, 11, '#6a6a72'); box(m, 3, -5, 6, 3, 5, 6, '#3a3a40');
   box(m, -1, 2, 8, 3, 3, 9, '#d8d8de'); box(m, -1, -3, 8, 3, -2, 9, '#d8d8de'); box(m, -2, 2, 8, -2, 3, 9, '#141414'); box(m, -2, -3, 8, -2, -2, 9, '#141414');
   // carénage arrière, aileron et plaque aux couleurs du pilote
   box(m, 1, -9, 5, 9, -5, 11, B); box(m, 1, 5, 5, 9, 9, 11, B); box(m, 1, -9, 11, 9, 9, 11, B);
   box(m, 1, -3, 6, 1, 3, 10, B); box(m, 0, -2, 6, 0, 2, 9, A);
-  box(m, 2, -6, 12, 3, -5, 15, '#2a2a2e'); box(m, 2, 5, 12, 3, 6, 15, '#2a2a2e'); box(m, -1, -12, 16, 4, 12, 17, A); box(m, -1, -12, 15, 4, -11, 18, B); box(m, -1, 11, 15, 4, 12, 18, B);
+  box(m, 2, -6, 12, 3, -5, 15, '#2a2a2e'); box(m, 2, 5, 12, 3, 6, 15, '#2a2a2e'); box(m, -1, -10, 16, 4, 10, 17, A); box(m, -1, -10, 15, 4, -9, 18, B); box(m, -1, 9, 15, 4, 10, 18, B);
   // siège
   box(m, 10, -5, 5, 16, 5, 6, '#2a2a2e'); box(m, 10, -5, 6, 11, 5, 15, '#2a2a2e'); box(m, 10, -5, 15, 11, 5, 15, '#3a3a40');
   // volant
@@ -551,7 +552,7 @@ function buildPortraits() {
 /* =====================================================================
    CIRCUIT « CAMP MILITAIRE » — texture 1024 × 1024
    ===================================================================== */
-const MAP = 1024, ROADW = 78, LAPS = 3;
+const MAP = 1024, ROADW = 78, LAPS = 3, VMAX = 168;
 const CP = [[512, 905], [740, 890], [890, 820], [930, 670], [850, 560], [700, 575], [590, 490], [620, 350], [790, 280], [885, 170], [770, 85], [560, 115], [380, 80], [205, 135], [125, 280], [225, 385], [335, 430], [300, 570], [150, 625], [105, 785], [245, 890]];
 let CL = [], NCL = 0, tex = null, surf = null, mapCanvas = null;
 function buildTrack() {
@@ -777,7 +778,7 @@ function aiInput(k) {
   k.lane += (Math.random() - 0.5) * 30 * (1 / 60); k.lane = clamp(k.lane, -24, 24);
   const tx = p.x + p.nx * k.lane, ty = p.y + p.ny * k.lane;
   let da = Math.atan2(ty - k.y, tx - k.x) - k.a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-  const curv = Math.max(CL[(k.ci + 8) % NCL].curv, CL[(k.ci + 16) % NCL].curv * 0.9), vmax = 150 * k.pl.spd;
+  const curv = Math.max(CL[(k.ci + 8) % NCL].curv, CL[(k.ci + 16) % NCL].curv * 0.9), vmax = VMAX * k.pl.spd;
   let rub = 1;
   k.cheat = 1.02;
   if (player && player !== k && state === 'race') {
@@ -787,7 +788,7 @@ function aiInput(k) {
     const dxp = player.x - k.x, dyp = player.y - k.y, dp = Math.hypot(dxp, dyp);
     if (dp < 55 && !player.fin) { const lp = (player.x - CL[player.ci].x) * CL[player.ci].nx + (player.y - CL[player.ci].y) * CL[player.ci].ny; k.lane += (lp - k.lane) * 0.08; }
   }
-  const target = vmax * k.skill * rub * (1 - Math.min(0.42, curv * 0.62 * (0.75 + 0.25 * k.pl.wgt)));
+  const target = vmax * k.skill * rub * (1 - Math.min(0.42, curv * 0.66 * (0.78 + 0.32 * k.pl.wgt)));
   if (k.item && k.roulT <= 0) { k.itemT -= 1 / 60; const near = player && Math.hypot(player.x - k.x, player.y - k.y) < 120; if (k.itemT <= 0 || (near && k.itemT < 1.2)) { k.itemT = 0.6 + Math.random() * 1.4; useItem(k); } }
   const cNow = CL[(k.ci + 4) % NCL].curv;
   if (curv > 0.6 && k.v > 95 && Math.abs(da) < 0.5) k.wantDrift = true; else if (cNow < 0.4 || Math.abs(da) > 0.7) k.wantDrift = false;
@@ -796,23 +797,26 @@ function aiInput(k) {
 function drive(k, inp, dt) {
   const pl = k.pl, s = surfAt(k.x, k.y);
   if (s === 2 && k.boostT < 0.7) { k.boostT = 0.9; if (k === player) sfx('boost'); }
-  const vmax = 150 * pl.spd * (s === 0 ? 0.45 : 1) * (k.boostT > 0 ? 1.42 : 1) * (k.smokeT > 0 ? 0.62 : 1) * (k.ai && state === 'race' ? k.cheat || 1 : 1);
+  const vmax = VMAX * pl.spd * (s === 0 ? 0.45 : 1) * (k.boostT > 0 ? 1.42 : 1) * (k.smokeT > 0 ? 0.62 : 1) * (k.ai && state === 'race' ? k.cheat || 1 : 1);
   k.boostT -= dt; k.smokeT -= dt; k.hop = Math.max(0, k.hop - dt);
   if (k.fin && !k.ai) inp = aiInput(k);
   // vitesse décomposée dans le repère du véhicule : avant / latéral
   let fx = Math.cos(k.a), fy = Math.sin(k.a);
   let fwd = k.vx * fx + k.vy * fy, lat = -k.vx * fy + k.vy * fx;
   // le volant ne braque pas instantanément
-  k.st += (inp.steer - k.st) * Math.min(1, dt * (Math.abs(inp.steer) > Math.abs(k.st) ? 4.5 : 8));
+  k.st += (inp.steer - k.st) * Math.min(1, dt * (Math.abs(inp.steer) > Math.abs(k.st) ? 3.2 : 6));
   if (k.spinT > 0) { k.spinT -= dt; k.spinA += dt * 18; const d = Math.max(0, 1 - 2.2 * dt); fwd *= d; lat *= d; }
   else {
     k.spinA = 0;
-    const acc = 80 * pl.acc / (0.65 + 0.35 * pl.wgt);
-    if (inp.thr && fwd < vmax) fwd = Math.min(vmax, fwd + acc * dt * (fwd < 50 ? 1.5 : fwd > vmax * 0.75 ? 0.55 : 1));
+    const ratio = clamp(fwd / (VMAX * pl.spd), 0, 1), gear = ratio < 0.27 ? 1 : ratio < 0.52 ? 2 : ratio < 0.76 ? 3 : 4;
+    const acc = 76 * pl.acc / (0.6 + 0.4 * pl.wgt) * [0, 1, 0.66, 0.42, 0.24][gear];
+    if (inp.thr && fwd < vmax) fwd = Math.min(vmax, fwd + acc * dt);
+    if (k === player && gear > (k.gear || 1) && inp.thr) { sfx('shift'); shake = Math.max(shake, 1.5); k.shiftT = 0.12; }
+    k.gear = gear;
     if (fwd > vmax) fwd -= Math.max(50, (fwd - vmax) * 2) * dt;
     if (inp.brk) { fwd -= 210 * dt; if (fwd < -45) fwd = -45; }
     if (!inp.thr && !inp.brk) fwd *= Math.max(0, 1 - 0.55 * dt);
-    const sp = Math.min(1, Math.abs(fwd) / 55), hi = clamp(fwd / (150 * pl.spd), 0, 1.4);
+    const sp = Math.min(1, Math.abs(fwd) / 55), hi = clamp(fwd / (VMAX * pl.spd), 0, 1.4);
     // braquage limité, et encore réduit à haute vitesse (sous-virage)
     let turn = k.st * 1.4 * pl.han * sp * (1 - 0.4 * hi) * (fwd < 0 ? -1 : 1);
     if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.3 && fwd > 70 && s) { k.drift = true; k.dd = Math.sign(inp.steer); k.dtm = 0; k.hop = 0.16; if (k === player) sfx('hop'); }
@@ -884,8 +888,10 @@ function update(dt) {
     if (d < 13 && d > 0.01) {
       const push = (13 - d) / 2, wa = b.pl.wgt / (a.pl.wgt + b.pl.wgt), wb = 1 - wa;
       a.x -= dx / d * push * wa * 2; a.y -= dy / d * push * wa * 2; b.x += dx / d * push * wb * 2; b.y += dy / d * push * wb * 2;
-      a.vx *= 0.985; a.vy *= 0.985; b.vx *= 0.985; b.vy *= 0.985;
-      if ((a === player || b === player) && Math.random() < 0.2) sfx('bump');
+      const nx = dx / d, ny = dy / d, rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      if (rv < 0) { const ma = a.pl.wgt, mb = b.pl.wgt, j = -(1.35) * rv / (1 / ma + 1 / mb);
+        a.vx -= j / ma * nx; a.vy -= j / ma * ny; b.vx += j / mb * nx; b.vy += j / mb * ny;
+        if ((a === player || b === player) && -rv > 25) { sfx('bump'); shake = Math.max(shake, Math.min(6, -rv / 12)); } }
     }
   }
   // classement
@@ -932,8 +938,8 @@ function update(dt) {
   const k = player, ca = k.a - (k.drift ? k.dd * 0.22 : 0) - (k.slip || 0) * 0.004;
   let da = ca - camA; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
   camA += da * Math.min(1, dt * 3.6);
-  const spd = clamp(Math.max(0, k.v) / 150, 0, 1.4), dist = 66 + spd * 10;
-  F = BF * (1 - 0.13 * spd);
+  const spd = clamp(Math.max(0, k.v) / VMAX, 0, 1.4), dist = 64 + spd * 14;
+  F = BF * (1 - 0.2 * spd);
   camX = k.x - Math.cos(camA) * dist; camY = k.y - Math.sin(camA) * dist;
   engineUpdate();
 }
@@ -1003,7 +1009,7 @@ function render() {
   const list = [];
   for (const s of SCEN) { const p = project(s.x, s.y); if (p && p.z < 700 && (p.z > 44 || s.arch)) list.push({ p, s }); }
   for (const b of BOXES) if (b.t <= 0) { const p = project(b.x, b.y); if (p && p.z < 600) list.push({ p, box: b }); }
-  for (const k of karts) { const p = project(k.x, k.y); if (p && p.z < 800) list.push({ p, k }); }
+  for (const k of karts) { const p = project(k.x, k.y); if (p && p.z < 800 && (k === player || p.z > 36)) list.push({ p, k }); }
   for (const q of projs) { const p = project(q.x, q.y); if (p && p.z < 700) list.push({ p, q }); }
   for (const b of booms) { const p = project(b.x, b.y); if (p) list.push({ p, boom: b }); }
   list.sort((a, b) => b.p.z - a.p.z);
@@ -1025,7 +1031,11 @@ function render() {
       const img = fr[Math.round(rel / (6.283 / NF)) % NF], sc = p.sc * 0.4, w = img.width * sc, h = img.height * sc;
       const hop = (k.hop > 0 ? Math.sin(k.hop / 0.16 * Math.PI) * 4 : 0) * p.sc;
       bx.fillStyle = 'rgba(0,0,0,.3)'; bx.beginPath(); bx.ellipse(p.sx, p.sy, w * 0.32, w * 0.08, 0, 0, 6.283); bx.fill();
-      bx.drawImage(img, p.sx - w / 2, p.sy - h + 6 * sc - hop, w, h);
+      const fv = Math.max(0, k.v) / VMAX, bob = (Math.sin(T * 31 + k.x * 0.3) * 0.5 + Math.sin(T * 17 + k.y) * 0.4) * fv * sc;
+      const roll = -(k.st || 0) * 0.07 * Math.min(1, fv * 1.4) - (k.slip || 0) * 0.0025;
+      bx.save(); bx.translate(p.sx, p.sy); bx.rotate(roll);
+      bx.drawImage(img, -w / 2, -h + 6 * sc - hop + bob + (k.shiftT > 0 ? sc : 0), w, h); bx.restore();
+      k.shiftT = (k.shiftT || 0) - 1 / 60;
       if (k.smokeT > 0 && k === player) {}
     } else if (it.q) {
       const q = it.q, s = p.sc;
@@ -1043,6 +1053,11 @@ function render() {
   for (const q of parts) { const p = project(q.x, q.y); if (!p) continue; const s = Math.max(1, (q.big ? 6 : 1.4) * p.sc * 0.5); bx.globalAlpha = q.big ? Math.min(0.6, q.t) : 1; bx.fillStyle = q.col; bx.fillRect(p.sx - s / 2, p.sy - q.z * p.sc - s / 2, s, s); }
   bx.globalAlpha = 1;
   if (player && player.smokeT > 0) { bx.fillStyle = 'rgba(220,220,210,.45)'; bx.fillRect(0, 0, BW, BH); }
+  if (player && state === 'race') {
+    const f = clamp((player.v - VMAX * 0.68) / (VMAX * 0.45), 0, 1) + (player.boostT > 0 ? 0.5 : 0);
+    if (f > 0) { const cxs = BW / 2, cys = HZ + 8; bx.strokeStyle = `rgba(255,255,255,${0.35 * Math.min(1, f)})`; bx.lineWidth = 1;
+      for (let i = 0; i < 14 * f; i++) { const a = Math.random() * 6.283, r0 = BW * (0.42 + Math.random() * 0.15), r1 = r0 + 18 + Math.random() * 30; bx.beginPath(); bx.moveTo(cxs + Math.cos(a) * r0, cys + Math.sin(a) * r0 * 0.7); bx.lineTo(cxs + Math.cos(a) * r1, cys + Math.sin(a) * r1 * 0.7); bx.stroke(); } }
+  }
 
   // mise à l'échelle
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -1081,8 +1096,8 @@ function drawHUD() {
   const v = Math.max(0, player.v), vw = 120, vx2 = VW - 14 - vw, vy2 = VH - (COARSE ? 150 : 30);
   if (!COARSE) {
     ctx.fillStyle = '#000'; ctx.fillRect(vx2 - 2, vy2 - 2, vw + 4, 12);
-    ctx.fillStyle = player.boostT > 0 ? '#ff8a2a' : '#5ab4ff'; ctx.fillRect(vx2, vy2, vw * Math.min(1, v / 210), 8);
-    pxText(Math.round(v * 0.9) + ' KM/H', VW - 14, vy2 - 8, 9, '#fff', 'right');
+    ctx.fillStyle = player.boostT > 0 ? '#ff8a2a' : '#5ab4ff'; ctx.fillRect(vx2, vy2, vw * Math.min(1, v / (VMAX * 1.3)), 8);
+    pxText(Math.round(v * 0.85) + ' KM/H', VW - 14, vy2 - 8, 9, '#fff', 'right');
   }
   // mini-carte
   const ms = Math.min(110, VW * 0.26), mx = 12, my = VH - ms - (COARSE ? 150 : 14), k2 = ms / MAP;
@@ -1107,18 +1122,20 @@ function drawHUD() {
 let eng = null;
 function engineStart() {
   if (!AC || eng) return;
-  const o1 = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
-  o1.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0;
-  o1.connect(f); o2.connect(f); f.connect(g).connect(sfxGain); o1.start(); o2.start();
-  eng = { o1, o2, f, g };
+  const o1 = AC.createOscillator(), o2 = AC.createOscillator(), o3 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), g3 = AC.createGain();
+  o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0; g3.gain.value = 0;
+  o1.connect(f); o2.connect(f); f.connect(g).connect(sfxGain); o3.connect(g3).connect(sfxGain); o1.start(); o2.start(); o3.start();
+  eng = { o1, o2, o3, f, g, g3 };
 }
 function engineUpdate() {
   if (!eng) return;
   const on = state === 'race' && !muted && player, v = on ? Math.abs(player.v) : 0, t = AC.currentTime;
-  const base = 38 + v * 0.42 + (player && player.boostT > 0 ? 25 : 0);
-  eng.o1.frequency.setTargetAtTime(base, t, 0.05); eng.o2.frequency.setTargetAtTime(base * 0.5, t, 0.05);
-  eng.f.frequency.setTargetAtTime(400 + v * 6, t, 0.05);
-  eng.g.gain.setTargetAtTime(on ? 0.035 + v * 0.00015 : 0, t, 0.08);
+  const lims = [0, 0.27, 0.52, 0.76, 1.05], gear = (player && player.gear) || 1, r = clamp(v / (VMAX * (player ? player.pl.spd : 1)), 0, 1.2);
+  const rpm = clamp((r - lims[gear - 1]) / (lims[gear] - lims[gear - 1]), 0, 1.2);
+  const base = 34 + rpm * 46 + gear * 7 + (player && player.boostT > 0 ? 18 : 0);
+  eng.o1.frequency.setTargetAtTime(base, t, 0.04); eng.o2.frequency.setTargetAtTime(base * 0.5, t, 0.04); eng.o3.frequency.setTargetAtTime(base * 0.25 + 12, t, 0.05);
+  eng.f.frequency.setTargetAtTime(380 + rpm * 900 + gear * 120, t, 0.05);
+  eng.g.gain.setTargetAtTime(on ? 0.03 + rpm * 0.02 : 0, t, 0.06); eng.g3.gain.setTargetAtTime(on ? 0.09 : 0, t, 0.08);
 }
 
 /* =====================================================================
