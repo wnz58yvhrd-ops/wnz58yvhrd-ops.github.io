@@ -74,3 +74,31 @@ La jauge se remplit avec les dégâts infligés, les mobs écrasés, et quand on
   - le rendu PS1 ;
   - les modèles (`commando4x4`, `technical`) ;
   - les particules, les sons, la musique et le vidéoclub en VHS.
+
+## Ambiance générale (ajouté le 2 décembre 2026, retour de Mathieu)
+Objectif : un jeu fun, plein de références, qui donne envie aux auditeurs du podcast de jouer et de proposer des idées.
+- L'ambiance mélange film d'action des années 80-90, post-apo « Death Race » et vidéoclub, partout : sons, musique, jaquettes, menus, titre.
+- **Le titre** :
+  - logo chromé et métallique façon affiche de *Terminator*, avec reflets, néons et éclairs ;
+  - apparition cinématographique : zoom lent, flash, impact sonore.
+- **L'écran start** :
+  - plan cinéma sur les véhicules des pilotes, garés côte à côte devant nous de nuit ;
+  - projecteurs, fumée, néons, les pilotes adossés à leur véhicule.
+- **Les jaquettes VHS** :
+  - abandonner les bustes 3D, jugés moches et anguleux ;
+  - passer à un style « dessin de jaquette » : illustration peinte façon affiches 80s, portraits pastiches réalistes, aplats et dégradés, typographies de film ;
+  - pistes : illustrations dessinées en code (canvas), ou images que Mathieu fournit et qu'on intègre.
+
+## Son et musique
+- **Les bruitages** passent d'un rendu 16 bits à un rendu plus réaliste, façon 32 bits / Twisted Metal :
+  - moteurs V8 qui grondent ;
+  - tôle froissée, verre brisé ;
+  - mitrailleuses lourdes, explosions avec queue de réverbération ;
+  - cris des soldats écrasés, voix d'annonceur.
+- **Sources des bruitages** :
+  - packs de sons libres de droits (licence CC0 ou équivalente) trouvés en ligne ;
+  - à défaut, synthèse plus riche : couches, distorsion, convolution.
+- **La musique** : métal rugueux, guitares saturées, batterie lourde.
+  - Un thème par arène, en pastiche du style musical de chaque film (instrumentation, rythme, ambiance) : percussions métalliques et cuivres façon *Commando*, cuivres héroïques façon *Rambo*, synthés et frappes métalliques façon *Terminator*, etc.
+  - Aucune reprise de mélodie existante : on évoque le style, pas les notes.
+- **Rappel droits** : pas de sons ni de musiques extraits des jeux Twisted Metal ou des films, ils sont protégés.
