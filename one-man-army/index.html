@@ -1225,6 +1225,7 @@ function explode(x, y, r, dmg) {
   shake = Math.max(shake, 5); sfx('boom');
 }
 /* ---------- Coups spéciaux ---------- */
+const SP_UNLOCK = 60;   // la jauge ne se remplit qu'à partir de 01:00
 const SPECIALS = { commando: 'SALVE DE ROQUETTES', vietnam: 'FLÈCHE EXPLOSIVE', casey: 'RUÉE DU CHEF' };
 let cutin = null, flashT = 0, slowT = 0;
 const COARSE = matchMedia('(pointer: coarse)').matches;
@@ -1317,7 +1318,7 @@ function update(dt) {
     else P.push = 0;
   }
   P.inv -= dt; P.muzzle -= dt; P.spLock -= dt;
-  if (P.spLock <= 0 && !P.rush && P.sp < 1) { P.sp = Math.min(1, P.sp + dt / 18); if (P.sp >= 1) { sfx('ready'); addText(P.x, P.y - 40, 'SPÉCIAL PRÊT !', '#f2c230', true); } }
+  if (T >= SP_UNLOCK && P.spLock <= 0 && !P.rush && P.sp < 1) { P.sp = Math.min(1, P.sp + dt / 18); if (P.sp >= 1) { sfx('ready'); addText(P.x, P.y - 40, 'SPÉCIAL PRÊT !', '#f2c230', true); } }
   if (P.regen && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + P.regen * dt);
 
   buildGrid();
@@ -1915,7 +1916,9 @@ function render() {
     ctx.fillStyle = full ? (Math.floor(T * 8) % 2 ? '#ffe27a' : '#f2c230') : '#c8902a'; ctx.fillRect(gx, gy, gw * P.sp, 8);
     ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(gx, gy, gw * P.sp, 2);
     const coarse = COARSE;
-    pxText(full ? (coarse ? SPECIALS[P.skin] + ' ! ★' : SPECIALS[P.skin] + ' ! [ESPACE]') : 'SPÉCIAL', VW / 2, gy - 8, full ? 9 : 8, full ? '#ffe27a' : '#cfc4a4');
+    const locked = T < SP_UNLOCK;
+    if (locked) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(gx, gy, gw, 8); }
+    pxText(locked ? 'SPÉCIAL DISPO À 01:00' : full ? (coarse ? SPECIALS[P.skin] + ' ! ★' : SPECIALS[P.skin] + ' ! [ESPACE]') : 'SPÉCIAL', VW / 2, gy - 8, full ? 9 : 8, locked ? '#8a8270' : full ? '#ffe27a' : '#cfc4a4');
     const bs = $('bSpecial'); bs.style.setProperty('--p', P.sp.toFixed(2)); bs.classList.toggle('ready', full);
   }
   if (joy.on && state === 'play') {
