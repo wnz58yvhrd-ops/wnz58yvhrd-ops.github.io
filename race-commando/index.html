@@ -1148,8 +1148,10 @@ const ITEMS = {
   nitro: { col: '#2a7af0', n: 2, name: 'NITRO', w: 18 },
   repair: { col: '#30b030', n: 0, name: 'RÉPARATION', w: 14 },
   bomb: { col: '#202020', n: 1, name: 'BOMBE', w: 6 },
+  saw: { col: '#c8ccd4', n: 2, name: 'LAMES DE SCIE', w: 14 },
+  flame: { col: '#ff7a10', n: 1, name: 'LANCE-FLAMMES', w: 11 },
 };
-const WEAPONS = ['rocket', 'mine', 'minigun', 'nitro', 'bomb'];
+const WEAPONS = ['rocket', 'mine', 'saw', 'flame', 'minigun', 'nitro', 'bomb'];
 function iconCanvas(type, sz) {
   const c = document.createElement('canvas'); c.width = c.height = sz || 32; const g = c.getContext('2d'), s = c.width / 32; g.scale(s, s);
   g.fillStyle = ITEMS[type].col; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = '#000'; g.stroke(); g.strokeStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(16, 16, 12.5, 3.6, 5.4); g.stroke();
@@ -1161,6 +1163,8 @@ function iconCanvas(type, sz) {
   if (type === 'nitro') { P([[17, 5], [9, 18], [15, 18], [13, 27], [23, 13], [17, 13]]); }
   if (type === 'repair') { g.fillRect(13, 7, 6, 18); g.fillRect(7, 13, 18, 6); }
   if (type === 'bomb') { g.fillStyle = '#ddd'; g.beginPath(); g.arc(15, 18, 8, 0, 7); g.fill(); g.stroke(); g.strokeStyle = '#ffb030'; g.lineWidth = 2; g.beginPath(); g.moveTo(20, 11); g.quadraticCurveTo(24, 5, 27, 7); g.stroke(); }
+  if (type === 'saw') { g.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = i % 2 ? 10.5 : 7.5; g.lineTo(16 + Math.cos(a) * r, 16 + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.fillStyle = ITEMS.saw.col; g.beginPath(); g.arc(16, 16, 2.5, 0, 7); g.fill(); }
+  if (type === 'flame') { g.fillStyle = '#ffe060'; g.beginPath(); g.moveTo(16, 4); g.quadraticCurveTo(25, 14, 22, 22); g.quadraticCurveTo(20, 28, 16, 28); g.quadraticCurveTo(10, 28, 9, 21); g.quadraticCurveTo(9, 15, 14, 11); g.quadraticCurveTo(13, 17, 16, 18); g.quadraticCurveTo(19, 12, 16, 4); g.fill(); g.stroke(); }
   return c;
 }
 const ICON_TEX = {}, ICON_HUD = {};
@@ -1201,14 +1205,14 @@ function newKart(def, slot, isPlayer) {
     def, name: def.name, isPlayer, car, x, z, y: 0, vy: 0, air: false, a, vx: 0, vz: 0, yawRate: 0, steerVis: 0, roll: 0, pitch: 0, spin: 0, fwd: 0,
     hp: isPlayer ? HERO.hp : 170, maxHp: isPlayer ? HERO.hp : 170, dead: false, deadT: 0, inv: 0, out: false,
     heat: 0, over: false, fireCD: 0, wcd: 0, boostT: 0, nitroT: 0, drift: false, driftDir: 0, driftT: 0, gear: 1, mini: 0,
-    inv2: { rocket: isPlayer ? 2 : 0, mine: 0, minigun: 0, nitro: 0, bomb: 0 }, sel: 'rocket', sp: isPlayer ? 0.3 : 0,
+    inv2: { rocket: isPlayer ? 2 : 0, mine: 0, minigun: 0, nitro: 0, bomb: 0, saw: 0, flame: 0 }, flame: 0, burn: 0, burnBy: null, sel: 'rocket', sp: isPlayer ? 0.3 : 0,
     kills: 0, crushed: 0, lastHit: null, lastHitT: 0, target: null, smokeT: 0,
     tgt: null, tgtT: 0, circle: Math.random() < 0.5 ? 1 : -1, stuckT: 0, revT: 0, aiFire: 0, aiBurst: 0, aiW: 2 + Math.random() * 3
   };
 }
 function clearMatch() {
   for (const k of karts) scene.remove(k.car.root); karts = []; bullets.length = 0; for (const r of rockets) scene.remove(r.m); rockets.length = 0;
-  for (const m of mines) scene.remove(m.m); mines.length = 0; for (const b of bombs) scene.remove(b.m); bombs.length = 0;
+  for (const m of mines) scene.remove(m.m); mines.length = 0; for (const w of saws) scene.remove(w.m); saws.length = 0; for (const b of bombs) scene.remove(b.m); bombs.length = 0;
   FX.list.length = 0; SM.list.length = 0; for (const s of SCORCH) s.visible = false;
   for (const b of BARRELS) { b.dead = false; b.hp = 8; showProp(b); }
   for (const g of GLASS) { g.dead = false; g.mesh.visible = g.frame.visible = true; }
@@ -1252,7 +1256,51 @@ function titleFX(dt) {
 /* =====================================================================
    ARMES
    ===================================================================== */
-const bullets = [], rockets = [], mines = [], bombs = [];
+const bullets = [], rockets = [], mines = [], bombs = [], saws = [];
+const sawGeo = (() => { const sh = new THREE.Shape(); for (let i = 0; i <= 32; i++) { const a = i / 32 * 6.283, r = i % 2 ? 0.66 : 0.52; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const h = new THREE.Path(); h.absarc(0, 0, 0.12, 0, 6.283, true); sh.holes.push(h); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }); g.rotateX(-Math.PI / 2); return g; })();
+const sawMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, metalness: 0.9, roughness: 0.25, emissive: 0x202020 });
+function fireSaw(k) {
+  const f = fwdOf(k), tgt = findTarget(k, 90, 0.3, true); let dx = f.x, dz = f.z;
+  if (tgt) { const d = Math.hypot(tgt.x - k.x, tgt.z - k.z) || 1; dx = (tgt.x - k.x) / d; dz = (tgt.z - k.z) / d; }
+  const m = new THREE.Mesh(sawGeo, sawMat); m.castShadow = true; scene.add(m);
+  saws.push({ m, x: k.x + f.x * 2.6, y: k.y + 1.0, z: k.z + f.z * 2.6, vx: dx * 52 + k.vx * 0.3, vz: dz * 52 + k.vz * 0.3, t: 3.2, b: 4, own: k, hit: new Set() });
+  if (k.isPlayer || (player && Math.hypot(k.x - player.x, k.z - player.z) < 80)) sfx2('saw');
+}
+function sawBlocked(x, y, z) { if (Math.abs(x) > AR - 1 || z < -AR + 1) return true; if (solidHit(x, y, z, false)) return true; for (const o of obstNear(x, z)) if (!o.dead && o.r && y < (o.h || 6) && Math.hypot(o.x - x, o.z - z) < o.r) return true; return false; }
+function updateSaws(dt) {
+  for (let i = saws.length - 1; i >= 0; i--) {
+    const w = saws[i]; let dead = false;
+    for (let st = 0; st < 3 && !dead; st++) {
+      const h = dt / 3, nx = w.x + w.vx * h, nz = w.z + w.vz * h, ny = groundAt(nx, nz, w.y - 1) + 1.0;
+      const g = solidHit(nx, w.y, nz, true); if (g && g.glass) shatter(g);
+      if (sawBlocked(nx, w.y, nz) || ny > w.y + 1.2) {
+        if (sawBlocked(nx, w.y, w.z)) w.vx = -w.vx; else if (sawBlocked(w.x, w.y, nz)) w.vz = -w.vz; else { w.vx = -w.vx; w.vz = -w.vz; }
+        sparks(w.x, w.y, w.z, 10, 10); w.b--; if (player && Math.hypot(w.x - player.x, w.z - player.z) < 60) sfx('ricochet'); if (w.b < 0) dead = true; continue;
+      }
+      w.x = nx; w.z = nz; w.y = ny;
+      for (const k of karts) { if (k === w.own || k.dead || w.hit.has(k)) continue; if (Math.hypot(k.x - w.x, k.z - w.z) < 2.2 && Math.abs(k.y + 1 - w.y) < 2) { w.hit.add(k); damage(k, 34, w.own); sparks(w.x, w.y, w.z, 18, 12); ramFXlite(k, w.own); w.b--; } }
+      for (const mb of MOBS) if (!mb.dead && Math.hypot(mb.x - w.x, mb.z - w.z) < 1.2) killMob(mb, w.own, w.vx * 0.2, w.vz * 0.2);
+    }
+    w.t -= dt; w.m.position.set(w.x, w.y, w.z); w.m.rotation.y += 32 * dt;
+    if (Math.random() < 0.6) sparks(w.x, w.y - 0.6, w.z, 1, 4);
+    if (dead || w.t <= 0 || w.b < 0) { scene.remove(w.m); saws.splice(i, 1); }
+  }
+}
+function ramFXlite(k, by) { if (by && by.isPlayer) { popups.push({ txt: '-34', x: k.x, y: k.y + 3, z: k.z, t: 0.9 }); sfx2('crunch'); hitstop(0.03); } }
+// lance-flammes : jet de feu en cône, enflamme ce qu'il touche
+function flameJet(k, dt) {
+  const f = fwdOf(k), mx = k.x + f.x * 2.6, my = k.y + 1.8, mz = k.z + f.z * 2.6;
+  for (let i = 0; i < 4; i++) { const sp = 20 + Math.random() * 8, a = (Math.random() - 0.5) * 0.4, cx = f.x * Math.cos(a) - f.z * Math.sin(a), cz = f.z * Math.cos(a) + f.x * Math.sin(a);
+    emit(FX, { x: mx, y: my, z: mz, vx: cx * sp + k.vx, vy: 0.8 + Math.random() * 1.5, vz: cz * sp + k.vz, life: 0.42 + Math.random() * 0.2, s0: 0.8, s1: 3.4, c: CFIRE, a0: 1, a1: 0, g: -3, drag: 1.4 }); }
+  if (Math.random() < 0.3) smoke(mx + f.x * 10, my + 1, mz + f.z * 10, 1, 1, true, 2, 1.2);
+  const cone = Math.cos(0.38);
+  for (const o of karts) { if (o === k || o.dead) continue; const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz); if (d > 14 || d < 0.5 || Math.abs(o.y - k.y) > 3) continue;
+    if ((dx * f.x + dz * f.z) / d < cone) continue; damage(o, 42 * dt, k); o.burn = 2; o.burnBy = k; }
+  for (const mb of MOBS) if (!mb.dead) { const dx = mb.x - k.x, dz = mb.z - k.z, d = Math.hypot(dx, dz); if (d < 13 && d > 0.5 && (dx * f.x + dz * f.z) / d > cone) { killMob(mb, k, f.x * 4, f.z * 4); fire(mb.x, mb.y + 1, mb.z, 0.8, 6, 1, 2); } }
+  for (const b of BARRELS) if (!b.dead && Math.hypot(b.x - mx - f.x * 6, b.z - mz - f.z * 6) < 6) hitBarrel(b, k, dt * 12);
+  if (k.isPlayer) sfx2('flame'); else if (player && Math.hypot(k.x - player.x, k.z - player.z) < 50) sfx2('flame');
+}
 const rocketGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.1, 6); rocketGeo.rotateZ(Math.PI / 2);
 const rocketMat = new THREE.MeshStandardMaterial({ color: 0x4a5a3a, roughness: 0.5, emissive: 0x220800 });
 const mineGeo = new THREE.CylinderGeometry(0.55, 0.65, 0.22, 10), mineMat = new THREE.MeshStandardMaterial({ color: 0x2a2a22, roughness: 0.6, metalness: 0.5, emissive: 0x000000 });
@@ -1291,6 +1339,8 @@ function useWeapon(k) {
   k.inv2[w]--; k.wcd = 0.45;
   const f = fwdOf(k);
   if (w === 'rocket') fireRocket(k);
+  if (w === 'saw') fireSaw(k);
+  if (w === 'flame') { k.flame = 4.5; if (k.isPlayer) { banner = { txt: 'LANCE-FLAMMES !', t: 1.2, col: '#ff8a20' }; sfx2('special'); } }
   if (w === 'mine') { const x = k.x - f.x * 3.2, z = k.z - f.z * 3.2, y = groundAt(x, z, k.y); const m = new THREE.Mesh(mineGeo, mineMat.clone()); m.position.set(x, y + 0.12, z); scene.add(m); mines.push({ x, y, z, own: k, arm: 0.8, m }); if (k.isPlayer) sfx('drop'); }
   if (w === 'minigun') { k.mini = 8; if (k.isPlayer) { banner = { txt: 'MINIGUN !', t: 1.2, col: '#c070ff' }; sfx2('special'); } }
   if (w === 'nitro') { k.boostT = 1.7; k.nitroT = 1.7; if (k.isPlayer) { sfx('nitro'); shake = Math.max(shake, 0.4); } }
@@ -1487,9 +1537,12 @@ function aiInput(k, dt) {
       if (k.inv2.minigun && ahead && td < 60) { k.sel = 'minigun'; useWeapon(k); }
       else if (k.inv2.rocket && ahead && td > 12) { k.sel = 'rocket'; useWeapon(k); }
       else if (k.inv2.bomb && ahead && td > 18 && td < 45) { k.sel = 'bomb'; useWeapon(k); }
+      else if (k.inv2.saw && ahead && td < 70) { k.sel = 'saw'; useWeapon(k); }
+      else if (k.inv2.flame && !k.flame && td < 30) { k.sel = 'flame'; useWeapon(k); }
       else if (k.inv2.nitro && findTarget(k, 45, 0.15, true)) { k.sel = 'nitro'; useWeapon(k); }
       else if (k.inv2.mine) { for (const o of karts) if (o !== k && !o.dead) { const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz); if (d < 22 && (dx * f.x + dz * f.z) / d < -0.6) { k.sel = 'mine'; useWeapon(k); break; } } } }
   }
+  if (k.flame > 0 && T0) fire = td < 13 && findTarget(k, 14, 0.4, false) === T0;
   return { steer, gas, brake, drift: false, fire };
 }
 function drive(k, inp, dt) {
@@ -1595,12 +1648,14 @@ function update(dt) {
     let inp = !fight ? { steer: 0, gas: 0, brake: 1, drift: false, fire: false } : (k.isPlayer && state === 'race' ? playerInput() : aiInput(k, dt));
     drive(k, inp, dt);
     k.fireCD -= dt; k.heat = Math.max(0, k.heat - (k.over ? 0.5 : 0.4) * dt); if (k.over && k.heat < 0.3) k.over = false;
-    if (inp.fire && fight && (!k.over || k.mini > 0) && k.fireCD <= 0) { fireMG(k); k.fireCD = k.mini > 0 ? 0.04 : 0.075; if (k.mini <= 0) { k.heat += k.isPlayer ? 0.03 : 0.025; if (k.heat >= 1) { k.over = true; if (k.isPlayer) sfx('overheat'); } } }
+    if (k.burn > 0) { k.burn -= dt; damage(k, 9 * dt, k.burnBy); if (Math.random() < 0.5) fire(k.x + (Math.random() - 0.5) * 2, k.y + 1.6, k.z + (Math.random() - 0.5) * 2, 0.9, 1, 1, 2.5); }
+    if (k.flame > 0 && inp.fire && fight) { k.flame -= dt; flameJet(k, dt); }
+    else if (inp.fire && fight && (!k.over || k.mini > 0) && k.fireCD <= 0) { fireMG(k); k.fireCD = k.mini > 0 ? 0.04 : 0.075; if (k.mini <= 0) { k.heat += k.isPlayer ? 0.03 : 0.025; if (k.heat >= 1) { k.over = true; if (k.isPlayer) sfx('overheat'); } } }
     if (k.isPlayer && !inp.fire) k.target = findTarget(k, 110, 0.22, true);
     if (fight) k.sp = Math.min(1, k.sp + dt * 0.012);
   }
   carCollisions();
-  updateWeapons(dt); updateMobs(dt); titleFX(dt); updateFX2(dt);
+  updateWeapons(dt); updateSaws(dt); updateMobs(dt); titleFX(dt); updateFX2(dt);
   for (const c of CRATES) { if (c.t > 0) { c.t -= dt; if (c.t <= 0) refill(c); } c.m.position.set(c.x, c.y, c.z); c.m.rotation.y = T * 0.6; c.icon.position.set(c.x, c.y + 2.4 + Math.sin(T * 3 + c.x) * 0.25, c.z); }
   if (demo && fight && karts.filter(k => !k.dead).length <= 1) startMatch(true);
   MUS.boss = !demo && state === 'race' && karts.filter(k => !k.dead).length <= 3;
@@ -1704,7 +1759,7 @@ function drawHUD(rdt) {
   // jauge spéciale
   const full = P.sp >= 1; bar(6, 28, sm ? 70 : 100, 4, P.sp, full ? (Math.floor(T * 8) % 2 ? '#ff8a20' : '#ffe040') : '#c86a10', '#ffd080');
   txt(full ? (COARSE ? 'SPÉCIAL PRÊT !' : 'R : SPÉCIAL PRÊT !') : 'SPÉCIAL', 6, 42, 6, full ? '#ffd040' : '#c8b8a0');
-  bar(6, 47, sm ? 46 : 60, 3, P.mini > 0 ? P.mini / 8 : P.heat, P.mini > 0 ? '#b050ff' : P.over ? '#ff3020' : '#ff8a20', '#ffd080');
+  bar(6, 47, sm ? 46 : 60, 3, P.flame > 0 ? P.flame / 4.5 : P.mini > 0 ? P.mini / 8 : P.heat, P.flame > 0 ? '#ff5010' : P.mini > 0 ? '#b050ff' : P.over ? '#ff3020' : '#ff8a20', '#ffd080');
   if (P.over && P.mini <= 0 && Math.floor(T * 5) % 2) txt('SURCHAUFFE', 70, 51, 6, '#ff5030');
   // arme sélectionnée et inventaire
   const wy = 56; let wx = 6;
@@ -1742,7 +1797,7 @@ function drawHUD(rdt) {
 }
 
 /* ---------- nouveaux bruitages ---------- */
-GAP.mini = 35; GAP.glass = 90; GAP.crunch = 140; GAP.scream = 160; GAP.splash = 300;
+GAP.mini = 35; GAP.flame = 90; GAP.saw = 120; GAP.glass = 90; GAP.crunch = 140; GAP.scream = 160; GAP.splash = 300;
 function sfx2(n) {
   if (!AC || muted) return;
   const now = performance.now(); if (lastS[n] && now - lastS[n] < (GAP[n] || 0)) return; lastS[n] = now;
@@ -1753,6 +1808,8 @@ function sfx2(n) {
     case 'scream': { const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(700 * r, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.45); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 3; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5); o.connect(f).connect(g).connect(sfxGain); o.start(t); o.stop(t + 0.55); tn({ f0: 90, f1: 50, dur: 0.1, vol: 0.3, t: t + 0.02 }); break; }
     case 'mini': nzf({ type: 'bandpass', f0: 1800 * r, f1: 900, q: 1, dur: 0.04, vol: 0.18 }); break;
     case 'special': nzf({ type: 'bandpass', f0: 200, f1: 3500, q: 1, dur: 0.7, vol: 0.4 }); [440, 554, 659, 880].forEach((f, i) => osc(f, 0.09, 'p25', 0.07, t + i * 0.06)); break;
+    case 'saw': tn({ f0: 1700 * r, f1: 2600, dur: 0.45, vol: 0.05, type: 'sawtooth' }); nzf({ type: 'highpass', f0: 4000, dur: 0.3, vol: 0.12 }); break;
+    case 'flame': nzf({ type: 'bandpass', f0: 500 * r, q: 0.7, dur: 0.16, vol: 0.28 }); nzf({ type: 'lowpass', f0: 220, dur: 0.16, vol: 0.3, buf: brownBuf }); break;
     case 'splash': nzf({ type: 'lowpass', f0: 2500, f1: 300, dur: 1.2, vol: 0.5 }); tn({ f0: 90, f1: 40, dur: 0.4, vol: 0.4 }); break;
   }
 }
@@ -2053,6 +2110,8 @@ if (location.hash === '#debug') window.RC = {
   go, openSelect, setT(t) { T = t; }, special: () => special(player), useWeapon: () => useWeapon(player), showResults,
   tp(x, z, a, y) { player.x = x; player.z = z; player.y = groundAt(x, z, y || 0); if (a !== undefined) player.a = a; player.vx = player.vz = 0; },
   step(n) { for (let i = 0; i < n; i++) update(STEP); },
+  give(t, n) { player.inv2[t] = n; player.sel = t; },
+  get saws() { return saws.length; },
   ramTest() { const p = player, e = karts.find(k => k !== p && !k.dead); RC.tp(0, 40, Math.PI / 2); const f = fwdOf(p); e.x = p.x + f.x * 7; e.z = p.z + f.z * 7; e.y = 0; e.a = 0; e.vx = e.vz = 0; e.hp = 20; e.inv = 0; e.air = false; p.vx = f.x * 38; p.vz = f.z * 38; for (let i = 0; i < 40 && !e.dead; i++) update(STEP); return { dead: e.dead, slowT, kc: !!killCam }; },
   sim(sec, auto) { const n = Math.round(sec / STEP); for (let i = 0; i < n; i++) { if (auto && !player.dead) { const inp = aiInput(player, STEP); keys.ArrowLeft = inp.steer > 0.25; keys.ArrowRight = inp.steer < -0.25; keys.ArrowUp = !inp.brake; keys.ArrowDown = !!inp.brake; keys.KeyK = !!player.target; if (Math.random() < 0.01) useWeapon(player); if (player.sp >= 1) special(player); } update(STEP); if (slowT > 0) slowT -= STEP; } keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = keys.KeyK = false; },
 };
