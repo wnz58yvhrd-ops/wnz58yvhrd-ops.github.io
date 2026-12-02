@@ -1092,6 +1092,45 @@ function buildArena() {
   MOBSPOTS = [[0, 50], [-40, 30], [40, 30], [-55, -45], [55, -45], [0, -36], [-60, 105], [60, 105], [-85, 0], [85, 10], [-20, 90], [20, -65]];
 }
 /* =====================================================================
+   EFFETS « BLOCKBUSTER » : onde de choc, roues qui volent, explosions en chaîne, arrêt sur impact
+   ===================================================================== */
+let hitStop = 0;   // micro-gel de l'image sur les gros chocs (en temps réel)
+function hitstop(s) { hitStop = Math.max(hitStop, s); }
+// anneaux d'onde de choc au sol
+const RINGS = [], ringGeo = new THREE.RingGeometry(0.75, 1, 40); ringGeo.rotateX(-Math.PI / 2);
+for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.visible = false; scene.add(m); RINGS.push({ m, t: 0, d: 0.5, r: 10 }); }
+function ring(x, y, z, r, d) { const R = RINGS.find(q => !q.m.visible) || RINGS[0]; R.m.position.set(x, y + 0.15, z); R.t = 0; R.d = d || 0.45; R.r = r; R.m.visible = true; }
+// roues et pièces qui s'envolent quand un véhicule explose
+const FLY = [], flyWheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.32, 12), flyWheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+const flyPlateGeo = new THREE.BoxGeometry(0.9, 0.08, 0.7), flyPlateMat = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.6, metalness: 0.5 });
+for (let i = 0; i < 28; i++) { const w = i < 16, m = new THREE.Mesh(w ? flyWheelGeo : flyPlateGeo, w ? flyWheelMat : flyPlateMat); m.castShadow = true; m.visible = false; scene.add(m); FLY.push({ m, w, t: 0, v: V3(0, 0, 0), s: V3(0, 0, 0) }); }
+function flyPart(wheel, x, y, z, vx, vy, vz) {
+  const p = FLY.find(q => q.w === wheel && q.t <= 0); if (!p) return;
+  p.t = 6; p.m.visible = true; p.m.position.set(x, y, z); p.v.set(vx, vy, vz); p.s.set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14); p.burn = wheel ? 0 : 1.5;
+}
+function carExplodeParts(k) {
+  const f = fwdOf(k), r = V3(Math.sin(k.a), 0, Math.cos(k.a));
+  for (const [a, b] of [[1.5, 1], [1.5, -1], [-1.45, 1], [-1.45, -1]]) flyPart(true, k.x + f.x * a + r.x * b, k.y + 0.6, k.z + f.z * a + r.z * b, k.vx * 0.5 + r.x * b * (6 + Math.random() * 6) + f.x * a * 2, 9 + Math.random() * 7, k.vz * 0.5 + r.z * b * (6 + Math.random() * 6) + f.z * a * 2);
+  for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283; flyPart(false, k.x, k.y + 1.5, k.z, Math.cos(a) * (5 + Math.random() * 8), 10 + Math.random() * 8, Math.sin(a) * (5 + Math.random() * 8)); }
+  for (const w of k.car.wheels) w.m.visible = false;
+}
+// explosions secondaires en chaîne (réservoir, munitions…)
+const POPS = [];
+function chainPops(x, y, z, n, rad) { for (let i = 0; i < n; i++) POPS.push({ t: 0.12 + i * (0.12 + Math.random() * 0.12), x: x + (Math.random() - 0.5) * rad, y: y + Math.random() * 1.5, z: z + (Math.random() - 0.5) * rad }); }
+function updateFX2(dt) {
+  for (const R of RINGS) if (R.m.visible) { R.t += dt; const u = R.t / R.d; if (u >= 1) { R.m.visible = false; continue; } const s = 1 + R.r * (1 - Math.pow(1 - u, 3)); R.m.scale.set(s, 1, s); R.m.material.opacity = 0.85 * (1 - u); }
+  for (const p of FLY) if (p.t > 0) {
+    p.t -= dt; p.v.y -= 24 * dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += p.s.x * dt; p.m.rotation.y += p.s.y * dt; p.m.rotation.z += p.s.z * dt;
+    const g = groundAt(p.m.position.x, p.m.position.z, p.m.position.y); if (p.m.position.y < g + 0.3) { p.m.position.y = g + 0.3; if (Math.abs(p.v.y) > 3) dust(p.m.position.x, g + 0.2, p.m.position.z, 0.6, 0, 0, 0.5); p.v.y = Math.abs(p.v.y) * 0.45; p.v.x *= 0.7; p.v.z *= 0.7; p.s.multiplyScalar(0.7); }
+    if (p.burn > 0) { p.burn -= dt; if (Math.random() < 0.5) { fire(p.m.position.x, p.m.position.y, p.m.position.z, 0.5, 1, 0.3, 0.5); smoke(p.m.position.x, p.m.position.y, p.m.position.z, 0.4, 1, true, 1, 1); } }
+    if (p.t < 1) p.m.visible = Math.floor(p.t * 10) % 2 === 0; if (p.t <= 0) p.m.visible = false;
+  }
+  for (let i = POPS.length - 1; i >= 0; i--) { const q = POPS[i]; q.t -= dt; if (q.t > 0) continue; POPS.splice(i, 1);
+    fire(q.x, q.y, q.z, 1.1, 9, 3, 3); smoke(q.x, q.y + 0.5, q.z, 1.2, 4, true, 3, 2); sparks(q.x, q.y, q.z, 8, 12); flashLight(V3(q.x, q.y, q.z), 300, 0.25);
+    if (player && Math.hypot(player.x - q.x, player.z - q.z) < 90) { sfx('boom'); shake = Math.max(shake, 0.35); } }
+}
+function resetFX2() { for (const R of RINGS) R.m.visible = false; for (const p of FLY) { p.t = 0; p.m.visible = false; } POPS.length = 0; hitStop = 0; }
+/* =====================================================================
    PILOTES, VÉHICULES, OBJETS
    ===================================================================== */
 const HERO = { id: 'commando', name: 'JOHN COMMANDO', make: commando4x4, hp: 240 };
@@ -1145,7 +1184,7 @@ function setupCrates() {
 function refill(c) { c.type = rollItem(); c.m.geometry = CRATE_GEO[c.type]; c.icon.material.map = ICON_TEX[c.type]; c.icon.material.needsUpdate = true; c.t = 0; c.m.visible = c.icon.visible = true; }
 
 let karts = [], player = null, state = 'intro', T = 0, matchT = 0, countT = 0, outOrder = [], banner = null, feed = [], shake = 0, hurtT = 0, demo = true, popups = [];
-let slowT = 0, killCam = null, bubble = null, endT = -1;
+let slowT = 0, killCam = null, bubble = null, endT = -1, takedowns = 0;
 const MODEL_CACHE = {};
 function carModel(id) {
   if (!MODEL_CACHE[id]) { const r = RIVALS.find(r => r.id === id); MODEL_CACHE[id] = r ? technical(r) : HERO.make(); }
@@ -1173,7 +1212,7 @@ function clearMatch() {
   FX.list.length = 0; SM.list.length = 0; for (const s of SCORCH) s.visible = false;
   for (const b of BARRELS) { b.dead = false; b.hp = 8; showProp(b); }
   for (const g of GLASS) { g.dead = false; g.mesh.visible = g.frame.visible = true; }
-  setupCrates(); resetMobs();
+  setupCrates(); resetMobs(); resetFX2(); takedowns = 0;
 }
 function startMatch(isDemo) {
   clearMatch(); demo = isDemo;
@@ -1311,7 +1350,7 @@ function updateWeapons(dt) {
   }
 }
 function blast(x, y, z, rad, dmg, own, big) {
-  fire(x, y, z, rad * 0.45, big ? 40 : 22, rad * 0.9, 4); smoke(x, y + 1, z, rad * 0.4, big ? 18 : 10, true, 4, 2.4); sparks(x, y, z, 16, 16); debris(x, y + 0.5, z, big ? 10 : 4, 8);
+  fire(x, y, z, rad * 0.45, big ? 44 : 26, rad * 0.9, 4); fire(x, y + rad * 0.2, z, rad * 0.25, 10, rad * 0.3, 7); ring(x, groundAt(x, z, y), z, rad * 1.1, big ? 0.55 : 0.4); smoke(x, y + 1, z, rad * 0.4, big ? 18 : 10, true, 4, 2.4); sparks(x, y, z, 16, 16); debris(x, y + 0.5, z, big ? 10 : 4, 8);
   if (y < groundAt(x, z, y) + 1.5) scorch(x, z, rad * 0.45);
   flashLight(V3(x, y, z), big ? 900 : 500, 0.5);
   const dp = player ? Math.hypot(player.x - x, player.z - z) : 999; if (dp < 130) { shake = Math.max(shake, (big ? 1.4 : 0.9) * (1 - dp / 130)); sfx(big ? 'bigboom' : 'boom'); }
@@ -1332,11 +1371,13 @@ function destroy(k, why) {
   k.dead = true; k.out = true; k.deadT = 99; k.hp = 0; k.vy = 12; k.air = true; k.spin = (Math.random() - 0.5) * 7; k.drift = false; k.boostT = 0; k.mini = 0;
   k.car.mat.color.setRGB(0.16, 0.14, 0.13); outOrder.push(k);
   blast(k.x, k.y + 1.2, k.z, 10, 30, k.lastHit, true); fire(k.x, k.y + 1.5, k.z, 4, 24, 6, 6);
+  carExplodeParts(k); chainPops(k.x, k.y + 1, k.z, 3, 4); ring(k.x, k.y, k.z, 16, 0.6);
   const killer = k.lastHit && k.lastHit !== k && !k.lastHit.dead ? k.lastHit : (k.lastHit && k.lastHit !== k ? k.lastHit : null);
   if (killer) { killer.kills++; killer.sp = Math.min(1, killer.sp + 0.25); }
   feed.unshift({ t: 5, txt: why ? k.name + ' ' + why : killer ? killer.name + ' > ' + k.name : k.name + ' A EXPLOSÉ', me: (killer && killer.isPlayer) || k.isPlayer }); feed.length = Math.min(feed.length, 4);
-  if (killer && killer.isPlayer) { sfx('kill'); slowT = 1.5; killCam = { k, t: 0 }; bubble = { txt: PUNCH[Math.random() * PUNCH.length | 0], t: 2.4 }; }
-  if (k.isPlayer) { banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.5; killCam = { k, t: 0 }; sfx('lose'); }
+  if (killer && killer.isPlayer) { sfx('kill'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
+    banner = { txt: why ? 'NOYÉ !' : 'TAKEDOWN !', t: 1.8, col: '#ffd040', big: true, y: 0.8, k: 0.7 }; takedowns++; }
+  if (k.isPlayer) { banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; sfx('lose'); }
   const alive = karts.filter(o => !o.dead);
   if (!demo && (alive.length <= 1 || k.isPlayer) && endT < 0) { endT = 3.4; if (!k.isPlayer && alive[0] === player) { banner = { txt: 'DERNIER DEBOUT !', t: 3, col: '#ffd040' }; setTimeout(() => sfx('win'), 600); } }
 }
@@ -1401,7 +1442,7 @@ function updateMobs(dt) {
    ===================================================================== */
 const keys = {}, touch = { l: false, r: false, drift: false, brake: false, fire: false };
 let mouseFire = false;
-const VMAX = 40, ACC = 16, GRIP = 9.5, DGRIP = 2.3, STEER = 1.95;
+const VMAX = 44, ACC = 23, GRIP = 10.5, DGRIP = 2.6, STEER = 2.2;
 function playerInput() {
   const l = keys.ArrowLeft || keys.KeyA || keys.KeyQ || touch.l, r = keys.ArrowRight || keys.KeyD || touch.r;
   const up = keys.ArrowUp || keys.KeyW || keys.KeyZ || (COARSE && !touch.brake), dn = keys.ArrowDown || keys.KeyS || touch.brake;
@@ -1458,20 +1499,20 @@ function drive(k, inp, dt) {
   if (!k.air) {
     const r = Math.max(0, vf) / vm, gear = r < 0.27 ? 1 : r < 0.52 ? 2 : r < 0.76 ? 3 : 4;
     if (k.isPlayer && gear > k.gear) sfx('shift'); k.gear = gear;
-    if (inp.gas && !inp.brake) { if (vf < vm) vf += ACC * (k.boostT > 0 ? 1.8 : 1) * (1.25 - 0.95 * Math.min(1, r)) * dt; }
-    else if (inp.brake) { if (vf > 0.5) vf -= 34 * dt; else vf = Math.max(-12, vf - 14 * dt); }
-    else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 4 * dt);
+    if (inp.gas && !inp.brake) { if (vf < vm) vf += ACC * (k.boostT > 0 ? 1.8 : 1) * (1.35 - 0.9 * Math.min(1, r)) * dt; }
+    else if (inp.brake) { if (vf > 0.5) vf -= 40 * dt; else vf = Math.max(-14, vf - 20 * dt); }
+    else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
     if (vf > vm) vf -= (vf - vm) * 1.2 * dt;
-    if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.2 && vf > 16) { k.drift = true; k.driftDir = Math.sign(inp.steer); k.driftT = 0; vl += k.driftDir * 2.5; k.vy = 1.6; k.air = true; if (k.isPlayer) sfx('hop'); }
-    if (k.drift && (!inp.drift || vf < 10)) { k.drift = false; if (k.driftT > 1.4) { k.boostT = Math.max(k.boostT, 1.2); if (k.isPlayer) { sfx('turbo'); banner = { txt: 'TURBO !', t: 0.8, col: '#ff8a20' }; } } else if (k.driftT > 0.7) { k.boostT = Math.max(k.boostT, 0.6); if (k.isPlayer) sfx('boost'); } }
+    if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.2 && vf > 12) { k.drift = true; k.driftDir = Math.sign(inp.steer); k.driftT = 0; vl += k.driftDir * 2.5; k.vy = 1.6; k.air = true; if (k.isPlayer) sfx('hop'); }
+    if (k.drift && (!inp.drift || vf < 10)) { k.drift = false; if (k.driftT > 1.1) { k.boostT = Math.max(k.boostT, 1.3); if (k.isPlayer) { sfx('turbo'); banner = { txt: 'TURBO !', t: 0.8, col: '#ff8a20' }; } } else if (k.driftT > 0.5) { k.boostT = Math.max(k.boostT, 0.7); if (k.isPlayer) sfx('boost'); } }
     const sp = Math.abs(vf), low = Math.min(1, sp / 8), hi = 1 - 0.4 * Math.min(1, sp / VMAX);
     let target = inp.steer * STEER * low * hi * Math.sign(vf || 1);
     if (k.drift) { target = (k.driftDir * 0.55 + inp.steer * 0.75) * STEER * 1.15; k.driftT += dt * (Math.sign(inp.steer) === k.driftDir ? 1.3 : 0.7); }
-    k.yawRate += (target - k.yawRate) * Math.min(1, 7 * dt);
+    k.yawRate += (target - k.yawRate) * Math.min(1, 11 * dt);
     const g = k.drift ? DGRIP : GRIP, nvl = vl * Math.exp(-g * dt), lost = Math.abs(vl) - Math.abs(nvl);
     vl = nvl; if (vf > 0) vf += lost * (k.drift ? 0.55 : 0.25);
     k.vx = f.x * vf + rgt.x * vl; k.vz = f.z * vf + rgt.z * vl;
-  } else { k.yawRate *= 0.985; if (k.drift) k.yawRate += ((k.driftDir * 0.55 + inp.steer * 0.75) * STEER * 1.15 - k.yawRate) * Math.min(1, 7 * dt); }
+  } else { k.yawRate *= 0.985; k.yawRate += inp.steer * 0.9 * dt; if (k.drift) k.yawRate += ((k.driftDir * 0.55 + inp.steer * 0.75) * STEER * 1.15 - k.yawRate) * Math.min(1, 7 * dt); }
   k.a += (k.yawRate + k.spin) * dt; k.spin *= Math.exp(-2.5 * dt);
   k.x += k.vx * dt; k.z += k.vz * dt;
   // relief
@@ -1514,6 +1555,13 @@ function drive(k, inp, dt) {
   k.smokeT -= dt; if (k.hp < k.maxHp * 0.45 && k.smokeT <= 0) { k.smokeT = k.isPlayer ? 0.12 : 0.08; smoke(k.x + f.x * 1.7, k.y + 1.5, k.z + f.z * 1.7, k.isPlayer ? 0.5 : 0.8, 1, true, 2.5, 1.0); if (k.hp < k.maxHp * 0.22) fire(k.x + f.x * 1.5, k.y + 1.6, k.z + f.z * 1.5, 0.8, 1, 1, 2); }
   if (k.boostT > 0) fire(k.x - f.x * 2.4, k.y + 0.8, k.z - f.z * 2.4, k.nitroT > 0 ? 1 : 0.6, 1, 0.5, 0);
 }
+function ramFX(att, vic, x, y, z, dmg) {
+  sparks(x, y, z, 14 + Math.min(20, dmg), 12); debris(x, y, z, Math.min(5, 1 + dmg / 12 | 0), 7);
+  const k = Math.min(1, dmg / 40); vic.spin += (Math.random() < 0.5 ? -1 : 1) * (1 + 3 * k); att.spin += (Math.random() - 0.5) * 1.2;
+  if (dmg > 14 && !vic.dead) { vic.vy = Math.max(vic.vy, 2 + 6 * k); vic.air = true; }
+  if (att.isPlayer || vic.isPlayer) { sfx2('crunch'); if (dmg > 18) sfx('bump'); shake = Math.max(shake, 0.4 + 0.8 * k); hitstop(0.03 + 0.07 * k); }
+  if (att.isPlayer && dmg > 6) { popups.push({ txt: '-' + Math.round(dmg), x: vic.x, y: vic.y + 3, z: vic.z, t: 0.9, big: dmg > 25 }); if (dmg > 28 && !vic.dead) banner = { txt: 'PERCUTÉ !', t: 0.7, col: '#ff8a20' }; }
+}
 function carCollisions() {
   for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
     const a = karts[i], b = karts[j]; if (a.dead && b.dead) continue; if (Math.abs(a.y - b.y) > 2) continue;
@@ -1525,10 +1573,9 @@ function carCollisions() {
     const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz; if (rv >= 0) continue;
     const imp = -rv * 0.9; a.vx -= nx * imp * 0.5; a.vz -= nz * imp * 0.5; b.vx += nx * imp * 0.5; b.vz += nz * imp * 0.5;
     if (-rv > 6) { const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz);
-      const ram = (r) => (r.nitroT > 0 ? 3 : 1.6), dmg = (-rv - 6);
-      if (va > vb) damage(b, dmg * ram(a), a); else damage(a, dmg * ram(b), b); sparks(a.x + nx * 1.6, a.y + 1, a.z + nz * 1.6, 12, 10);
-      b.spin += (Math.random() - 0.5) * 2; a.spin += (Math.random() - 0.5) * 2;
-      if (a.isPlayer || b.isPlayer) { sfx2('crunch'); shake = Math.max(shake, 0.55); } }
+      const ram = (r) => (r.nitroT > 0 ? 3.2 : r.boostT > 0 ? 2.4 : 1.9), base = (-rv - 6);
+      const att = va > vb ? a : b, vic = att === a ? b : a, dmg = base * ram(att);
+      damage(vic, dmg, att); ramFX(att, vic, a.x + nx * 1.6, a.y + 1, a.z + nz * 1.6, dmg); }
   }
 }
 
@@ -1553,7 +1600,7 @@ function update(dt) {
     if (fight) k.sp = Math.min(1, k.sp + dt * 0.012);
   }
   carCollisions();
-  updateWeapons(dt); updateMobs(dt); titleFX(dt);
+  updateWeapons(dt); updateMobs(dt); titleFX(dt); updateFX2(dt);
   for (const c of CRATES) { if (c.t > 0) { c.t -= dt; if (c.t <= 0) refill(c); } c.m.position.set(c.x, c.y, c.z); c.m.rotation.y = T * 0.6; c.icon.position.set(c.x, c.y + 2.4 + Math.sin(T * 3 + c.x) * 0.25, c.z); }
   if (demo && fight && karts.filter(k => !k.dead).length <= 1) startMatch(true);
   MUS.boss = !demo && state === 'race' && karts.filter(k => !k.dead).length <= 3;
@@ -1607,9 +1654,9 @@ function updateCamera(rdt) {
   const k = player; if (!k) return;
   let want, look;
   if (killCam) {   // ralenti : la caméra tourne autour de l'épave
-    killCam.t += rdt; const v = killCam.k, a = killCam.t * 1.4 + 0.5;
-    want = V3(v.x + Math.cos(a) * 10, v.y + 4.5, v.z + Math.sin(a) * 10); look = V3(v.x, v.y + 1, v.z);
-    if (killCam.t > 1.9) killCam = null;
+    killCam.t += rdt; const v = killCam.k, u = Math.min(1, killCam.t / 1.9), a = (killCam.a0 ?? 0) + u * 1.7, d = 11 + 6 * u;
+    want = camClip(V3(v.x, v.y + 2, v.z), V3(v.x + Math.cos(a) * d, v.y + 4 + 4 * u, v.z + Math.sin(a) * d)); look = V3(v.x, v.y + 1.5, v.z);
+    if (killCam.t > 2.1) killCam = null;
     camPos.lerp(want, 1 - Math.exp(-6 * rdt)); camLook.lerp(look, 1 - Math.exp(-8 * rdt));
   } else {
     const f = fwdOf(k), sp = Math.hypot(k.vx, k.vz), vdir = sp > 4 ? V3(k.vx / sp, 0, k.vz / sp) : f, dir = f.clone().lerp(vdir, k.drift ? 0.25 : 0.4).normalize();
@@ -1681,7 +1728,7 @@ function drawHUD(rdt) {
   if (P.target && !P.target.dead) { const v = V3(P.target.x, P.target.y + 1.4, P.target.z).project(camera);
     if (v.z < 1) { const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H, r = 7 + Math.sin(T * 10); hx.strokeStyle = '#ff3020'; hx.lineWidth = 1;
       for (const [sx, sy2] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { hx.beginPath(); hx.moveTo(x + sx * r, y + sy2 * (r - 4)); hx.lineTo(x + sx * r, y + sy2 * r); hx.lineTo(x + sx * (r - 4), y + sy2 * r); hx.stroke(); } } }
-  for (const p of popups) { const v = V3(p.x, p.y, p.z).project(camera); if (v.z < 1) txt(p.txt, (v.x + 1) / 2 * W, (1 - v.y) / 2 * H, 6, '#ff5030', 'center'); }
+  for (const p of popups) { const v = V3(p.x, p.y, p.z).project(camera); if (v.z < 1) txt(p.txt, (v.x + 1) / 2 * W, (1 - v.y) / 2 * H, p.big ? 16 : 7, p.big ? '#ffd040' : '#ff5030', 'center', p.big ? 'Anton, Impact, sans-serif' : undefined); }
   feed.forEach((f, i) => txt(f.txt, W - 70, 74 + i * 10, 6, f.me ? '#ffd040' : '#e0d8c0', 'right'));
   // bulle BD de la punchline
   if (bubble) { bubble.t -= rdt; if (bubble.t <= 0) bubble = null; else {
@@ -1689,8 +1736,8 @@ function drawHUD(rdt) {
     hx.fillStyle = '#000'; hx.fillRect(bx - 1, by - 1, tw + 2, 22); hx.fillStyle = '#fff'; hx.fillRect(bx, by, tw, 20);
     hx.beginPath(); hx.moveTo(W / 2 - 6, by + 20); hx.lineTo(W / 2 - 14, by + 30); hx.lineTo(W / 2 + 4, by + 20); hx.fill();
     hx.fillStyle = '#000'; hx.textAlign = 'center'; hx.fillText(bubble.txt, W / 2, by + 14); txt('JOHN', bx + 2, by - 3, 6, '#ffd040'); } }
-  if (banner) { const big = banner.big, sz = big ? (sm ? 34 : 46) : (sm ? 13 : 18), sc = big ? 1 + Math.max(0, banner.t - 0.6) * 1.2 : 1;
-    hx.save(); hx.translate(W / 2, H * 0.4); hx.scale(sc, sc); txt(banner.txt, 0, 0, sz, banner.col, 'center', 'Anton, Impact, sans-serif'); hx.restore(); }
+  if (banner) { const big = banner.big, sz = (big ? (sm ? 34 : 46) : (sm ? 13 : 18)) * (banner.k || 1), sc = big ? 1 + Math.max(0, banner.t - 0.6) * 1.2 : 1;
+    hx.save(); hx.translate(W / 2, H * (banner.y || 0.4)); hx.scale(sc, sc); txt(banner.txt, 0, 0, sz, banner.col, 'center', 'Anton, Impact, sans-serif'); hx.restore(); }
   if (slowT > 0) { hx.fillStyle = 'rgba(0,0,0,.35)'; hx.fillRect(0, 0, W, 10); hx.fillRect(0, H - 10, W, 10); }
 }
 
@@ -1987,7 +2034,7 @@ let last = performance.now(), acc = 0;
 const STEP = 1 / 60;
 function loop(now) {
   const rdt = Math.min(0.1, (now - last) / 1000); last = now;
-  let ts = 1; if (slowT > 0) { slowT -= rdt; ts = 0.25; }
+  let ts = 1; if (hitStop > 0) { hitStop -= rdt; ts = 0; } else if (slowT > 0) { slowT -= rdt; ts = slowT > 1.4 ? 0.12 : 0.3; }
   const dt = rdt * ts;
   if (state !== 'pause') { acc += dt; let n = 0; while (acc >= STEP && n < 6) { update(STEP); acc -= STEP; n++; } if (n === 6) acc = 0; }
   if (endT > 0 && state === 'race') { endT -= rdt; if (endT <= 0) showResults(); }
@@ -2006,6 +2053,7 @@ if (location.hash === '#debug') window.RC = {
   go, openSelect, setT(t) { T = t; }, special: () => special(player), useWeapon: () => useWeapon(player), showResults,
   tp(x, z, a, y) { player.x = x; player.z = z; player.y = groundAt(x, z, y || 0); if (a !== undefined) player.a = a; player.vx = player.vz = 0; },
   step(n) { for (let i = 0; i < n; i++) update(STEP); },
+  ramTest() { const p = player, e = karts.find(k => k !== p && !k.dead); RC.tp(0, 40, Math.PI / 2); const f = fwdOf(p); e.x = p.x + f.x * 7; e.z = p.z + f.z * 7; e.y = 0; e.a = 0; e.vx = e.vz = 0; e.hp = 20; e.inv = 0; e.air = false; p.vx = f.x * 38; p.vz = f.z * 38; for (let i = 0; i < 40 && !e.dead; i++) update(STEP); return { dead: e.dead, slowT, kc: !!killCam }; },
   sim(sec, auto) { const n = Math.round(sec / STEP); for (let i = 0; i < n; i++) { if (auto && !player.dead) { const inp = aiInput(player, STEP); keys.ArrowLeft = inp.steer > 0.25; keys.ArrowRight = inp.steer < -0.25; keys.ArrowUp = !inp.brake; keys.ArrowDown = !!inp.brake; keys.KeyK = !!player.target; if (Math.random() < 0.01) useWeapon(player); if (player.sp >= 1) special(player); } update(STEP); if (slowT > 0) slowT -= STEP; } keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = keys.KeyK = false; },
 };
 </script>
