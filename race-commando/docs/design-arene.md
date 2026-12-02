@@ -118,3 +118,13 @@ Objectif : un jeu fun, plein de références, qui donne envie aux auditeurs du p
   - vérifier que la licence Adobe Stock couvre l'intégration dans un jeu web public ;
   - n'utiliser que des modèles anonymes, jamais le visage d'un vrai acteur ;
   - les personnages restent des pastiches originaux.
+
+## Jaquettes : portraits peints (fait)
+
+- 8 photos Adobe Stock **gratuites** (licence standard, modèles anonymes, aucune célébrité) :
+  168035493 (Commando), 491988525 (Vietnam), 224606991 (Casey), 418871581 (Max),
+  313580621 (Buck), 364427030 (Jackson), 476414825 (Viktor), 107353923 (T-1664).
+- Retouche locale : recadrage, masque doux + vignette, lissage bilatéral, étalonnage en dégradé
+  (ombre / teinte du film / lumière crème), lumière clé latérale + contre-jour coloré,
+  légère postérisation, grain. Exportées en WebP 320×400 et intégrées dans la page.
+- La licence standard couvre l'usage dans un site ou un jeu web (pas de revente des images seules).
