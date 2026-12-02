@@ -90,7 +90,7 @@ h1 .w{display:inline-block}
   <h1><span class="w w1">ONE</span> <span class="w w2">MAN</span><br><span class="w w3">ARMY</span></h1>
   <div class="after">
   <div class="tag">Un camp. Une armée.<br>Un seul homme.</div>
-  <p class="story">Choisis ton commando : <b>John Commando</b>, le colosse, ou <b>John Vietnam</b>, le survivant. Ils ont fait l'erreur de venir vous chercher.
+  <p class="story">Choisis ton soldat : <b>John Commando</b>, le colosse, <b>John Vietnam</b>, le survivant, ou <b>Casey Cuistot</b>, le chef imbattable en cuisine. Ils ont fait l'erreur de venir vous chercher.
   Infiltre leur camp, tiens <b>8 minutes</b> face à leurs troupes, ramasse l'XP pour t'améliorer… et abats <b>le Général</b>.</p>
   <button class="btn" id="bStart">MISSION GO</button>
   <p class="ctrl">Déplacement : <b>ZQSD</b> / <b>WASD</b> / <b>flèches</b> — ou glisse le doigt sur l'écran.<br>Tes armes tirent toutes seules. Fonce dans une <b>caisse</b> ou un <b>baril</b> pour sauter par-dessus. <b>P</b> ou <b>Échap</b> : pause.</p>
@@ -266,7 +266,7 @@ function ambient() {
     for (let i = 0; i < n; i++) nzf({ type: 'bandpass', f0: f, q: 1.2, dur: 0.07, vol: 0.09, rev: 0.7, t: t + i * (0.085 + Math.random() * 0.02) });
   }
 }
-const GAP = { shot: 55, hit: 40, boom: 70, bigboom: 120, gem: 40, blade: 90, eshot: 80, hmg: 60, cannon: 200, rocket: 120, hurt: 150 };
+const GAP = { knife: 60, shot: 55, hit: 40, boom: 70, bigboom: 120, gem: 40, blade: 90, eshot: 80, hmg: 60, cannon: 200, rocket: 120, hurt: 150 };
 function sfx(n) {
   if (!AC || muted) return;
   const now = performance.now();
@@ -308,6 +308,10 @@ function sfx(n) {
       tn({ f0: 95, f1: 38, dur: 0.28, vol: 0.75, dest: boomBus });
       nzf({ f0: 1400, f1: 200, dur: 0.2, vol: 0.5 });
       tn({ f0: 200, f1: 120, dur: 0.16, vol: 0.12, type: 'sawtooth' });
+      break;
+    case 'knife':
+      nzf({ type: 'bandpass', f0: 2200, f1: 5200, q: 1.8, dur: 0.11, vol: 0.16 });
+      tn({ f0: 1200, f1: 700, dur: 0.05, vol: 0.04, type: 'triangle' });
       break;
     case 'blade':
       nzf({ type: 'bandpass', f0: 2600, f1: 6500, q: 2, dur: 0.09, vol: 0.16 });
@@ -500,15 +504,20 @@ function charSprite(o, f) {
   const shL = cx - sw, shR = cx + sw;
   const armW = 2 + mus + (k > 1 ? 1 : 0);
   const armT = o.sleeves ? TOP : S;
-  const bob = f ? 1 : 0;   // le corps descend d'un pixel au pas
+  const apart = o.flail ? f === 1 : !!f;   // jambes écartées
+  const bob = apart ? 1 : 0;   // le corps descend d'un pixel au pas
+  const line = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) rect(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), 2, 2, c); };
+  const flail = o.flail && f > 0;
   // ---- bras arrière ----
-  block(shL - armW + 1, ty + 1 + bob, armW, 6 + k, [armT[0], armT[0], armT[1]]);
-  rect(shL - armW + 1, ty + 7 + k + bob, armW, 2, S[0]);
+  if (flail && f === 1) { line(shL - 1, ty + 2 + bob, shL - 4, ty - 2 + bob, armT[0]); rect(shL - 6, ty - 4 + bob, 2, 2, S[0]); }
+  else if (flail) { line(shL, ty + 2 + bob, shL + 2, ty + 8 + bob, armT[0]); rect(shL + 2, ty + 10 + bob, 2, 2, S[0]); }
+  else { block(shL - armW + 1, ty + 1 + bob, armW, 6 + k, [armT[0], armT[0], armT[1]]); rect(shL - armW + 1, ty + 7 + k + bob, armW, 2, S[0]); }
   // ---- jambes ----
   const legW = 3 + (k > 0 ? 1 : 0);
-  const bl = cx - legW - (f ? 1 : 0), fl = cx + (f ? 1 : 0), bLen = lh - (f ? 1 : 0);
+  const bl = cx - legW - (apart ? 1 : 0), fl = cx + (apart ? 1 : 0), bLen = lh - (apart ? 1 : 0);
   block(bl, by + 1, legW, bLen, [PAN[0], PAN[0], PAN[1]]);
   block(fl, by + 1, legW, lh, PAN);
+  if (o.check) for (let y = by + 1; y <= by + lh; y++) for (const lx of [bl, fl]) for (let x = lx; x < lx + legW; x++) if (x % 2 === 0 && y % 2 === 0) p(x, y, '#c8c8cc');
   rect(bl, by + 1 + bLen, legW + 1, 2, BOOT[0]);
   rect(fl, by + 1 + lh, legW + 1, 2, BOOT[0]); rect(fl + 1, by + 1 + lh, legW, 1, BOOT[1]);
   // ---- torse ----
@@ -534,6 +543,8 @@ function charSprite(o, f) {
   // ceinture
   const tpEnd = Math.min(1 + mus, Math.floor((th - 3) / 3));
   rect(shL + tpEnd, by + bob - 1, sw * 2 - tpEnd * 2, 1, o.belt || '#3a2a18'); p(cx, by + bob - 1, '#d8b040');
+  if (o.buttons) for (let j = 2; j < th - 2; j += 2) { p(cx - 1, T0 + j, '#1a1a1e'); p(cx + 2, T0 + j, '#1a1a1e'); }
+  if (o.apron) { rect(shL + 1, by + bob - 1, sw * 2 - 2, 7, '#f4f1ea'); rect(shL + 1, by + bob - 1, 1, 7, '#c4c0b6'); rect(shL + 1, by + bob - 1, sw * 2 - 2, 1, '#d8d4ca'); }
   // ---- tête ----
   const H0 = hy + bob;
   rect(cx - 1, H0 + 7, 2, 1, S[0]);
@@ -562,13 +573,29 @@ function charSprite(o, f) {
     case 'beret':
       rect(cx - 3, H0 - 1, 7, 2, Hg[1]); p(cx - 4, H0, Hg[0]); p(cx - 4, H0 - 1, Hg[0]); rect(cx, H0 - 1, 2, 1, Hg[2]); p(cx + 2, H0, '#f2c230');
       rect(cx - 3, H0 + 1, 1, 2, '#2a1d14'); break;
+    case 'ponytail': {
+      rect(cx - 3, H0 - 1, 6, 2, Hc[1]); rect(cx - 1, H0 - 1, 3, 1, Hc[2]); rect(cx - 4, H0, 1, 4, Hc[0]); p(cx - 3, H0 + 1, Hc[0]); p(cx - 3, H0 + 2, Hc[0]);
+      const tail = f === 1 ? [[-5, 2], [-6, 3], [-7, 3], [-7, 4]] : f === 2 ? [[-5, 2], [-5, 3], [-6, 4], [-6, 5]] : [[-5, 2], [-5, 3], [-5, 4], [-5, 5]];
+      tail.forEach(([dx, dy]) => p(cx + dx, H0 + dy, Hc[1]));
+      break; }
     case 'cap':
       rect(cx - 3, H0 - 2, 6, 3, Hg[1]); rect(cx - 3, H0 - 2, 1, 3, Hg[0]); rect(cx - 1, H0 - 2, 3, 1, Hg[2]); rect(cx + 1, H0 + 1, 4, 1, Hg[0]); break;
   }
   // ---- bras avant + arme ----
   const gy = ty + 5 + k + bob;
   let tip = [cx + 8, gy];
-  if (o.weapon === 'rifle' || o.weapon === 'mg') {
+  const blade = (x, y, up) => { if (up) { rect(x, y - 4, 1, 4, '#dfe4e8'); p(x + 1, y - 3, '#9aa4aa'); p(x, y, '#2a1a10'); } else { rect(x + 1, y, 4, 1, '#dfe4e8'); rect(x + 1, y + 1, 3, 1, '#9aa4aa'); p(x, y, '#2a1a10'); } };
+  if (flail && f === 1) {          // moulinet : bras avant vers l'avant
+    line(shR - 1, ty + 2 + bob, shR + 3, ty + 6 + bob, armT[1]); rect(shR + 4, ty + 7 + bob, 2, 2, S[1]); blade(shR + 6, ty + 7 + bob);
+    tip = [shR + 11, ty + 7 + bob];
+  } else if (flail) {              // moulinet : bras avant qui remonte
+    line(shR - 1, ty + 2 + bob, shR + 2, ty - 3 + bob, armT[1]); rect(shR + 2, ty - 5 + bob, 2, 2, S[1]); blade(shR + 3, ty - 5 + bob, true);
+    tip = [shR + 3, ty - 9 + bob];
+  } else if (o.weapon === 'knife') {
+    block(shR - 1, ty + 1 + bob, armW, 4 + k, armT);
+    rect(shR - 1, gy - 1, armW + 3, 2, armT[1]); rect(shR + 3, gy - 1, 2, 2, S[1]); blade(shR + 5, gy - 1);
+    tip = [shR + 10, gy - 1];
+  } else if (o.weapon === 'rifle' || o.weapon === 'mg') {
     const len = o.weapon === 'mg' ? 14 : 12, rx = cx - 2;
     block(shR - 1, ty + 1 + bob, armW, 4 + k, armT);
     rect(rx, gy - 1, 3, 3, o.weapon === 'mg' ? '#2b2b2e' : '#5a3a20'); p(rx, gy - 1, '#7a5230');
@@ -622,11 +649,13 @@ const CHARS = {
               top: ['#4e5636', '#6c7450', '#888f68'], pants: ['#3e4430', '#585e44', '#70785a'], boots: BOOTS, weapon: 'mg' },
   mini:     { k: 2, skin: SK.dark, hat: 'flattop', hair: ['#0a0806', '#16110c', '#2a2018'], sleeves: true, suit: true,
               top: ['#22252d', '#363b47', '#4e5466'], pants: ['#1e2128', '#30343e', '#444a58'], boots: ['#0a0a0a', '#222'], belt: '#111', weapon: 'none' },
+  casey:    { skin: SK.light, hat: 'ponytail', hair: ['#0a0806', '#16110c', '#2e2620'], sleeves: true, buttons: true, apron: true, check: true, flail: true,
+              top: ['#b4b0a8', '#e8e4dc', '#ffffff'], pants: ['#1e1e22', '#2e2e34', '#44444c'], boots: ['#141414', '#2a2a2a'], belt: '#e8e4dc', weapon: 'knife' },
   boss:     { k: 2, skin: SK.tan, hat: 'beret', hatc: ['#6a0e0a', '#a01a14', '#d03a2e'], shades: true, sleeves: true, medals: true,
               top: ['#344026', '#4c5c36', '#66784a'], pants: ['#2a3420', '#404c30', '#586646'], boots: BOOTS, belt: '#1e140c', weapon: 'pistol' }
 };
 const SPR = {};
-for (const key in CHARS) SPR[key] = [0, 1].map(f => { const n = charSprite(CHARS[key], f); return { n, w: whiten(n) }; });
+for (const key in CHARS) SPR[key] = (CHARS[key].flail ? [0, 1, 2] : [0, 1]).map(f => { const n = charSprite(CHARS[key], f); return { n, w: whiten(n) }; });
 const CAR = [
   "...........kkkkkkkkkkkk...............",
   "..........kbbkwwwwkwwwwk..............",
@@ -666,6 +695,7 @@ SPR.heli = [(() => { const n = mkSprite(HELI, HELI_PAL, 2); return { n, w: white
 SPR.hwreck = [{ n: mkSprite(HELI, HWRECK_PAL, 2) }];
 const ANCH = { hwreck: 40, wreck: 38, car: 38 };
 const ITEM = {
+  knife: mkSprite([".kkkk...", "kWWWWknn", ".kkkk.nn"], { k: '#1b1410', W: '#e3e9ec', n: '#5a3a1a' }),
   machete: mkSprite([".kk..", "kWWk.", "kWWWk", "kWWWk", ".kWWk", ".kWWk", "..kWk", "..kWk", ".kkkk", ".knk.", ".knk.", ".kkk."], { k: '#1b1410', W: '#e3e9ec', n: '#6b4422' }),
   med: mkSprite(["kkkkkkkkk", "kwwwwwwwk", "kwwwrwwwk", "kwwrrrwwk", "kwwwrwwwk", "kwwwwwwwk", "kgggggggk", "kkkkkkkkk"], { k: '#1b1410', w: '#f4f4f4', r: '#d42a2a', g: '#b8b8b8' }),
   mag: mkSprite([".kkkkkkk.", "krrrrrrrk", "krrkkkrrk", "krrk.krrk", "krrk.krrk", "kwwk.kwwk", "kwwk.kwwk", "kkkk.kkkk"], { k: '#1b1410', r: '#d42a2a', w: '#e8e8e8' }),
@@ -883,6 +913,9 @@ const WEAPONS = {
   rocket: { name: 'Lance-roquettes', icon: '🚀',
     desc: ['Roquette explosive vers la cible la plus proche.', 'Explosion plus puissante.', 'Rechargement plus rapide.', '2 roquettes par salve.', 'Dégâts et rayon maximum.'],
     s: l => ({ dmg: [60, 78, 90, 105, 140][l - 1], cd: [3.2, 2.9, 2.4, 2.2, 1.9][l - 1], n: [1, 1, 1, 2, 2][l - 1], r: [80, 90, 96, 104, 125][l - 1] }) },
+  knives: { name: 'Couteaux de cuisine', icon: '🗡️',
+    desc: ['Lance des couteaux qui transpercent les ennemis.', '+1 couteau par lancer.', 'Plus rapides, traversent un ennemi de plus.', '+1 couteau, plus de dégâts.', 'Pluie de lames : 4 couteaux, cadence max.'],
+    s: l => ({ dmg: [16, 17, 21, 25, 29][l - 1], cd: [0.5, 0.46, 0.4, 0.34, 0.28][l - 1], n: [1, 2, 2, 3, 4][l - 1], pierce: [1, 1, 2, 2, 3][l - 1] }) },
   mines: { name: 'Mines claymore', icon: '🧨',
     desc: ['Pose des mines derrière toi en marchant.', 'Mines plus puissantes.', 'Pose plus rapide, +1 mine active.', 'Explosion plus large.', 'Champ de mines maximal.'],
     s: l => ({ dmg: [42, 54, 64, 78, 95][l - 1], cd: [2.6, 2.3, 1.9, 1.7, 1.35][l - 1], r: [70, 74, 78, 88, 96][l - 1], max: [5, 6, 8, 9, 12][l - 1] }) }
@@ -905,17 +938,23 @@ const ED = {
   boss:   { hp: 4200,sp: 44,  dmg: 20, r: 34, xp: 0,  col: '#b0201a' }
 };
 const QUOTES = ['Facile.', 'Au suivant !', 'Pas de quartier.', "J'ai même pas chaud.", 'Qui veut du rab ?', 'Changement de programme.', "Ça, c'est fait.", 'Échauffement terminé.', 'Vous êtes combien, déjà ?', 'Crache ta fumée !', 'Aiguise-moi ça !', 'Je reviendrai pour toi, Bennett !'];
-const MINI_QUOTES = ["Je dévore deux bérets verts au p'tit déj !", 'Viens par là, John !', 'Tu vas finir sous mes roues !'];
+const MINI_QUOTES = ["Je dévore deux bérets verts au p'tit déj !", 'Viens par là, {N} !', 'Tu vas finir sous mes roues !'];
+const heroName = () => (HEROES[heroSel] && HEROES[heroSel].first) || 'John';
+const heroQuotes = () => QUOTES.concat((HEROES[heroSel] && HEROES[heroSel].quotes) || []);
 const BOSS_TIME = 480, MAX_EN = 300;
 
 /* =====================================================================
    ÉTAT
    ===================================================================== */
 let state = 'intro', T = 0, kills = 0, shake = 0, pending = 0, endTimer = -1, won = false, chestPending = false;
+const HERO_ORDER = ['commando', 'vietnam', 'casey'];
 const HEROES = {
-  commando: { name: 'John Commando', tag: 'Le colosse', desc: 'Coupe en brosse, peintures de guerre, des bras comme des troncs. +PV, armure. Démarre avec le lance-roquettes.',
+  commando: { name: 'John Commando', first: 'John', tag: 'Le colosse', desc: 'Coupe en brosse, peintures de guerre, des bras comme des troncs. +PV, armure. Démarre avec le lance-roquettes.',
               stats: p => { p.hp = p.maxHp = 150; p.armor = 1; p.speed = 155; }, weapons: { rifle: 1, rocket: 1 } },
-  vietnam:  { name: 'John Vietnam', tag: 'Le survivant', desc: 'Bandana rouge, cheveux longs, rapide comme l\'éclair. Moins de PV mais tire plus vite. Démarre avec les machettes.',
+  casey:    { name: 'Casey Cuistot', first: 'Casey', tag: 'Le chef', desc: 'Catogan noir, veste de chef et tablier. Lance des couteaux de cuisine qui transpercent tout. Court en moulinant des bras.',
+              stats: p => { p.hp = p.maxHp = 125; p.speed = 172; p.flail = true; }, weapons: { knives: 1 },
+              quotes: ['Je suis imbattable dans une cuisine.', 'Je suis imbattable dans une cuisine.', 'Je suis juste un cuistot.', 'Service !', 'À table !', 'Ça va saigner en cuisine.'] },
+  vietnam:  { name: 'John Vietnam', first: 'John', tag: 'Le survivant', desc: 'Bandana rouge, cheveux longs, rapide comme l\'éclair. Moins de PV mais tire plus vite. Démarre avec les machettes.',
               stats: p => { p.hp = p.maxHp = 110; p.speed = 182; p.rate = 0.92; }, weapons: { rifle: 1, machete: 1 } }
 };
 let heroSel = store.get('oma_hero', 'commando');
@@ -929,7 +968,7 @@ function newGame() {
   P = { x: 0, y: 0, r: 13, hp: 120, maxHp: 120, speed: 165, magnet: 70, regen: 0, dmg: 1, rate: 1, armor: 0,
         xp: 0, lvl: 1, next: 5, inv: 0, fx: 1, fy: 0, ax: 1, ay: 0, walk: 0, moving: false, muzzle: 0, mA: 0 };
   P.skin = heroSel; HEROES[heroSel].stats(P);
-  W = { ...HEROES[heroSel].weapons }; PL = {}; WT = { rifle: 0.3, grenade: 1, rocket: 1.5, mines: 1 };
+  W = { ...HEROES[heroSel].weapons }; PL = {}; WT = { rifle: 0.3, knives: 0.3, grenade: 1, rocket: 1.5, mines: 1 };
   wrecks = []; strikes = []; enemies = []; bullets = []; ebullets = []; gems = []; pickups = []; explos = []; parts = []; texts = []; grenades = []; mines = [];
   T = 0; kills = 0; shake = 0; pending = 0; endTimer = -1; won = false; chestPending = false;
   spawnAcc = 0; nextMini = 180; bossSpawned = false; boss = null; waveT = 60; quote = null; equote = null; quoteT = rand(10, 18);
@@ -946,7 +985,7 @@ addEventListener('keydown', e => {
   if (state === 'levelup' && /^Digit[1-3]$/.test(e.code)) { const b = $('cards').children[+e.code.slice(5) - 1]; if (b) b.click(); }
   if (state === 'intro') { e.preventDefault(); intro(); return; }
   if (state === 'title' && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); openSelect(); return; }
-  if (state === 'select' && /^Digit[1-2]$/.test(e.code)) { const b = $('heroes').children[+e.code.slice(5) - 1]; if (b) b.click(); }
+  if (state === 'select' && /^Digit[1-3]$/.test(e.code)) { const b = $('heroes').children[+e.code.slice(5) - 1]; if (b) b.click(); }
   if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -1007,7 +1046,7 @@ function pickType() {
 function spawnTick(dt) {
   if (T >= BOSS_TIME && !bossSpawned) {
     bossSpawned = true; boss = spawnEnemy('boss');
-    banner = { text: 'LE GÉNÉRAL ARRIVE', t: 3 }; quote = null; equote = { text: 'Tu ne quitteras pas ce camp vivant, John !', t: 3.5, ent: boss }; sfx('boss'); shake = 14;
+    banner = { text: 'LE GÉNÉRAL ARRIVE', t: 3 }; quote = null; equote = { text: 'Tu ne quitteras pas ce camp vivant, ' + heroName() + ' !', t: 3.5, ent: boss }; sfx('boss'); shake = 14;
     MUS.bpm = 168; MUS.tr = Math.pow(2, 2 / 12); MUS.boss = true; MUS.step = 128;
   }
   if (T >= nextMini && T < BOSS_TIME - 20) { nextMini += 150; spawnEnemy('mini'); banner = { text: 'MASTODONTE !', t: 2 }; sfx('boss'); }
@@ -1056,7 +1095,7 @@ function heliLand(e) {
   explode(e.x, e.y, 110, 60); burst(e.x, e.y, '#3f4f2a', 24, 260);
   shake = 20; e.y += 50;
   banner = { text: 'CRASH !', t: 1.8 }; quote = null;
-  setTimeout(() => { if (!e.dead) equote = { text: 'Toi et moi, John. Maintenant.', t: 3, ent: e }; }, 900);
+  setTimeout(() => { if (!e.dead) equote = { text: 'Toi et moi, ' + heroName() + '. Maintenant.', t: 3, ent: e }; }, 900);
 }
 function exitCar(e) {
   e.car = false; e.r = 20; e.mode = 'walk'; e.mt = 2; e.kx = e.ky = 0;
@@ -1129,7 +1168,7 @@ function update(dt) {
     P.x = v.sx + (v.tx - v.sx) * e; P.y = v.sy + (v.ty - v.sy) * e;
     if (v.t >= 1) { P.vault = null; sfx('land'); burst(P.x, P.y + 24, '#9c8256', 8, 100); }
   } else {
-    if (P.moving) { P.x += mx * P.speed * dt; P.y += my * P.speed * dt; P.fx = mx / Math.max(ml, 1e-3); P.fy = my / Math.max(ml, 1e-3); P.walk += dt * 7 * Math.min(1, ml); }
+    if (P.moving) { P.x += mx * P.speed * dt; P.y += my * P.speed * dt; P.fx = mx / Math.max(ml, 1e-3); P.fy = my / Math.max(ml, 1e-3); P.walk += dt * 7 * Math.min(1, ml) * (P.flail ? 1.6 : 1); }
     const hit = collide(P, P.r);
     if (hit && hit.low && ml > 0.3 && (mx * -hit.nx + my * -hit.ny) / ml > 0.5) { P.push = (P.push || 0) + dt; if (P.push > 0.08) tryVault(mx / ml, my / ml); }
     else P.push = 0;
@@ -1156,6 +1195,18 @@ function update(dt) {
         bullets.push({ x: P.x + Math.cos(a) * 20, y: P.y - 2 + Math.sin(a) * 20, vx: Math.cos(a) * 560, vy: Math.sin(a) * 560, dmg: s.dmg, pierce: s.pierce, life: 1, hit: new Set(), rk: false });
       }
       WT.rifle = s.cd * P.rate; P.muzzle = 0.05; sfx('shot');
+    }
+  }
+  if (W.knives) {
+    const s = WEAPONS.knives.s(W.knives), kt = tgt || heliT;
+    WT.knives -= dt;
+    if (WT.knives <= 0 && kt) {
+      const base = Math.atan2(kt.y - P.y, kt.x - P.x);
+      for (let i = 0; i < s.n; i++) {
+        const a = base + (i - (s.n - 1) / 2) * 0.16;
+        bullets.push({ x: P.x + Math.cos(a) * 14, y: P.y - 4 + Math.sin(a) * 14, vx: Math.cos(a) * 470, vy: Math.sin(a) * 470, dmg: s.dmg, pierce: s.pierce, life: 0.9, hit: new Set(), rk: false, knife: true, spin: Math.random() * 6 });
+      }
+      WT.knives = s.cd * P.rate; sfx('knife');
     }
   }
   if (W.grenade) {
@@ -1360,8 +1411,8 @@ function update(dt) {
   if (quoteT <= 0 && !won) {
     quoteT = rand(12, 25);
     const mini = enemies.find(e => e.type === 'mini' && !e.dead);
-    if (mini && Math.random() < 0.5) { equote = { text: pick(MINI_QUOTES), t: 3, ent: mini }; quote = null; }
-    else { quote = { text: pick(QUOTES), t: 2.6 }; equote = null; }
+    if (mini && Math.random() < 0.5) { equote = { text: pick(MINI_QUOTES).replace('{N}', heroName()), t: 3, ent: mini }; quote = null; }
+    else { quote = { text: pick(heroQuotes()), t: 2.6 }; equote = null; }
   }
   if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
   shake = Math.max(0, shake - dt * 30);
@@ -1409,7 +1460,7 @@ function choose(o) {
   else if (o.kind === 'p') { PL[o.k] = (PL[o.k] || 0) + 1; PASSIVES[o.k].a(P); }
   else P.hp = Math.min(P.maxHp, P.hp + 50);
   pending--;
-  if (Math.random() < 0.35) { quote = { text: pick(QUOTES), t: 2.4 }; equote = null; }
+  if (Math.random() < 0.35) { quote = { text: pick(heroQuotes()), t: 2.4 }; equote = null; }
   if (pending > 0) openLevelUp(); else resume();
 }
 function resume() { state = 'play'; show(null); showHud(true); last = performance.now(); }
@@ -1435,14 +1486,14 @@ function finish(win) {
   $('bestOver').textContent = (better ? '⭐ Nouveau record ! ' : '') + bestText();
   show('sOver'); showHud(false);
 }
-function startGame() { initAudio(); newGame(); resume(); }
+function startGame() { initAudio(); newGame(); resume(); if (heroSel === 'casey') quote = { text: 'Je suis imbattable dans une cuisine.', t: 3.2 }; }
 function openSelect() {
   state = 'select'; show('sSelect');
   const c = $('heroes'); c.innerHTML = '';
-  Object.keys(HEROES).forEach((k, i) => {
+  HERO_ORDER.forEach((k, i) => {
     const h = HEROES[k], b = document.createElement('button');
     b.className = 'card hero' + (k === heroSel ? ' sel' : '');
-    const cvs = document.createElement('canvas'), spr = SPR[k][0].n;
+    const cvs = document.createElement('canvas'), spr = SPR[k][SPR[k].length > 2 ? 1 : 0].n;
     cvs.width = spr.width * 4; cvs.height = spr.height * 4;
     const g = cvs.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(spr, 0, 0, cvs.width, cvs.height);
     b.appendChild(cvs);
@@ -1585,6 +1636,9 @@ function render() {
       bx.fillStyle = '#1b1410'; bx.fillRect(x - 2, y - 2, 5, 5); bx.fillStyle = '#7d8570'; bx.fillRect(x - 1, y - 1, 3, 3);
       bx.fillStyle = '#c8302a'; bx.fillRect(x + Math.round(ux * 2), y + Math.round(uy * 2), 1, 1);
       bx.fillStyle = Math.random() < 0.5 ? '#ffb02a' : '#fff0a0'; bx.fillRect(x - Math.round(ux * 4) - 1, y - Math.round(uy * 4) - 1, 2, 2);
+    } else if (b.knife) {
+      bx.save(); bx.translate(x, y); bx.rotate(Math.round((b.spin + T * 22) / (Math.PI / 4)) * Math.PI / 4);
+      bx.drawImage(ITEM.knife, -4, -1); bx.restore();
     } else {
       bx.fillStyle = '#ff9a2a'; bx.fillRect(x - Math.round(ux * 3), y - Math.round(uy * 3), 1, 1);
       bx.fillStyle = '#fff2a0'; bx.fillRect(x - Math.round(ux), y - Math.round(uy), 2, 2);
@@ -1714,7 +1768,7 @@ function drawHero() {
   }
   drawShadow(P.x, P.y + img.height * WU * 0.3, 16);
   if (P.inv > 0 && P.inv < 50 && Math.floor(P.inv * 16) % 2) return;
-  const flip = P.ax < 0, fr = P.moving ? Math.floor(P.walk) & 1 : 0;
+  const flip = P.ax < 0, fr = P.moving ? (set.length > 2 ? 1 + (Math.floor(P.walk) & 1) : Math.floor(P.walk) & 1) : 0;
   const r = drawSprite(set, fr, false, P.x, P.y, undefined, flip), tip = set[fr].n.tip;
   if (P.muzzle > 0) {
     const mx = flip ? r.dx + r.w - 1 - tip[0] : r.dx + tip[0], my = r.top + tip[1];
