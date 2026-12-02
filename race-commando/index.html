@@ -396,7 +396,7 @@ setInterval(() => {
    ===================================================================== */
 const cv = $('game'), ctx = cv.getContext('2d');
 const buf = document.createElement('canvas'), bx = buf.getContext('2d');
-let VW = 0, VH = 0, DPR = 1, BW = 320, BH = 200, HZ = 80, F = 270, imgData = null, pix = null;
+let VW = 0, VH = 0, DPR = 1, BW = 320, BH = 200, HZ = 80, F = 270, BF = 270, imgData = null, pix = null;
 const COARSE = matchMedia('(pointer: coarse)').matches;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -405,7 +405,7 @@ function resize() {
   const asp = VW / VH;
   if (asp >= 1) { BH = 200; BW = Math.round(clamp(BH * asp, 240, 420)); HZ = Math.round(BH * 0.42); }
   else { BW = 240; BH = Math.round(clamp(BW / asp, 240, 520)); HZ = Math.round(BH * 0.36); }
-  F = Math.round(Math.max(BW, 300) * 0.82);
+  BF = F = Math.round(Math.max(BW, 300) * 0.82);
   buf.width = BW; buf.height = BH;
   imgData = bx.createImageData(BW, BH); pix = new Uint32Array(imgData.data.buffer);
   skyCache = null;
@@ -431,81 +431,97 @@ function outline(c, col) {
 function V() { return {}; }
 function box(m, x0, y0, z0, x1, y1, z1, c) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) m[x + ',' + y + ',' + z] = c; }
 function wheels(m, xs, ys, r) { for (const x of xs) for (const y of ys) { box(m, x, y, 0, x + r - 1, y, r - 1, '#161616'); box(m, x + (r >> 1), y, r >> 1, x + (r >> 1), y, r >> 1, '#8a8a84'); } }
-// Pilote cartoon : gros torse, bras sur le volant, grosse tête avec coiffure et détails
-function driver(m, x, z, o) {
-  box(m, x, -2, z, x + 2, 2, z + 3, o.shirt);
-  if (o.front) box(m, x + 2, -1, z + 1, x + 2, 1, z + 3, o.front);
-  if (o.tie) box(m, x + 2, 0, z, x + 2, 0, z + 3, o.tie);
-  if (o.buttons) { box(m, x + 2, -1, z + 1, x + 2, -1, z + 1, '#1a1a1e'); box(m, x + 2, 1, z + 1, x + 2, 1, z + 1, '#1a1a1e'); box(m, x + 2, -1, z + 3, x + 2, -1, z + 3, '#1a1a1e'); box(m, x + 2, 1, z + 3, x + 2, 1, z + 3, '#1a1a1e'); }
-  if (o.medals) { box(m, x + 2, 1, z + 2, x + 2, 1, z + 2, '#f2c230'); box(m, x + 2, -1, z + 2, x + 2, -1, z + 2, '#c8302a'); box(m, x + 2, 0, z + 3, x + 2, 0, z + 3, '#3a6ad0'); }
-  if (o.strap) { box(m, x + 2, -2, z + 3, x + 2, -2, z + 3, o.strap); box(m, x + 2, -1, z + 2, x + 2, -1, z + 2, o.strap); box(m, x + 2, 0, z + 1, x + 2, 0, z + 1, o.strap); box(m, x + 2, 1, z, x + 2, 1, z, o.strap); }
-  const ay = o.wide ? 3 : 3;
-  box(m, x + 1, -ay, z + 1, x + 4, -ay, z + 2, o.arm); box(m, x + 1, ay, z + 1, x + 4, ay, z + 2, o.arm);
-  box(m, x + 5, -ay, z + 2, x + 5, -ay, z + 2, o.skin); box(m, x + 5, ay, z + 2, x + 5, ay, z + 2, o.skin);
-  const hz = z + 4;
-  box(m, x - 1, -2, hz, x + 2, 2, hz + 3, o.skin);
-  box(m, x + 3, 0, hz + 1, x + 3, 0, hz + 1, o.skin);
-  box(m, x + 2, 0, hz, x + 2, 0, hz, o.mouth || '#8a3a2a');
-  box(m, x + 2, -1, hz + 2, x + 2, -1, hz + 2, '#141010'); box(m, x + 2, 1, hz + 2, x + 2, 1, hz + 2, '#141010');
-  if (o.hair) o.hair(m, x, hz);
+/* ---------- Karts détaillés (résolution fine) ---------- */
+function cyl(m, cx, cz, r, y0, y1, outerY, rimCol) {
+  for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) for (let z = Math.max(0, Math.floor(cz - r)); z <= Math.ceil(cz + r); z++) {
+    const d = Math.hypot(x - cx, z - cz); if (d > r) continue;
+    for (let y = y0; y <= y1; y++) {
+      let c = (d > r - 1.3 && ((x + z) & 1)) ? '#0e0e0e' : '#1e1e1e';
+      if (y === outerY) c = d < 1.1 ? '#505056' : d < r * 0.5 ? (rimCol || '#cfcfd4') : d < r * 0.62 ? '#88888e' : '#2c2c2c';
+      m[x + ',' + y + ',' + z] = c;
+    }
+  }
 }
-const HAIR = {
-  crew: (c, paint) => (m, x, hz) => { box(m, x - 1, -2, hz + 4, x + 2, 2, hz + 4, c); box(m, x - 1, -2, hz + 2, x - 1, 2, hz + 3, c); box(m, x, -2, hz + 3, x + 1, -2, hz + 3, c); box(m, x, 2, hz + 3, x + 1, 2, hz + 3, c);
-    if (paint) { box(m, x + 2, -2, hz + 1, x + 2, -2, hz + 2, '#2e5a22'); box(m, x + 2, 2, hz + 1, x + 2, 2, hz + 2, '#2e5a22'); box(m, x + 2, 0, hz + 3, x + 2, 0, hz + 3, '#2e5a22'); } },
-  bandana: (m, x, hz) => { box(m, x - 1, -2, hz + 4, x + 2, 2, hz + 4, '#1e1814'); box(m, x - 2, -2, hz - 3, x - 2, 2, hz + 3, '#1e1814'); box(m, x - 1, -2, hz - 1, x - 1, 2, hz - 1, '#1e1814');
-    box(m, x - 1, -2, hz + 3, x + 2, 2, hz + 3, '#d8302a'); box(m, x - 4, -1, hz + 2, x - 3, -1, hz + 3, '#c02420'); box(m, x - 4, 1, hz + 1, x - 3, 1, hz + 2, '#c02420'); },
-  pony: (m, x, hz) => { box(m, x - 1, -2, hz + 4, x + 2, 2, hz + 4, '#16110c'); box(m, x - 1, -2, hz + 2, x - 1, 2, hz + 3, '#16110c'); box(m, x - 2, 0, hz, x - 2, 0, hz + 3, '#16110c'); box(m, x - 3, 0, hz - 2, x - 3, 0, hz, '#16110c'); },
-  flattop: (m, x, hz) => { box(m, x - 1, -2, hz + 4, x + 2, 2, hz + 6, '#16110c'); box(m, x - 1, -2, hz + 3, x - 1, 2, hz + 3, '#16110c'); },
-  shades: (m, x, hz) => { HAIR.crew('#16110c')(m, x, hz); box(m, x + 2, -2, hz + 2, x + 3, 2, hz + 2, '#0c0c10'); box(m, x + 3, 1, hz + 2, x + 3, 1, hz + 2, '#5a6a80'); },
-  beret: (m, x, hz) => { box(m, x - 1, -3, hz + 4, x + 2, 2, hz + 5, '#c8241c'); box(m, x, -3, hz + 5, x + 1, -2, hz + 5, '#e0443a'); box(m, x + 2, 1, hz + 4, x + 2, 1, hz + 4, '#f2c230');
-    box(m, x + 2, -2, hz + 2, x + 3, 2, hz + 2, '#0c0c10'); box(m, x - 1, -2, hz + 2, x - 1, 2, hz + 3, '#3a2a1c'); }
+function vline(m, a, b, t, c) { const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])) || 1; for (let i = 0; i <= n; i++) { const x = Math.round(a[0] + (b[0] - a[0]) * i / n), y = Math.round(a[1] + (b[1] - a[1]) * i / n), z = Math.round(a[2] + (b[2] - a[2]) * i / n); box(m, x, y - (t >> 1), z - (t >> 1), x, y + ((t - 1) >> 1), z + ((t - 1) >> 1), c); } }
+function kart(o) {
+  const m = V(), B = o.body, D = o.dark, A = o.accent;
+  // roues : arrière larges, avant plus fines, bien en dehors du châssis
+  cyl(m, 6, 6.5, 6.5, 10, 15, 15, o.rim); cyl(m, 6, 6.5, 6.5, -15, -10, -15, o.rim);
+  cyl(m, 30, 5, 5, 9, 12, 12, o.rim); cyl(m, 30, 5, 5, -12, -9, -12, o.rim);
+  // essieux et plancher
+  box(m, 5, -10, 5, 7, 10, 6, '#3a3a40'); box(m, 29, -9, 4, 31, 9, 5, '#3a3a40');
+  box(m, 2, -8, 3, 34, 8, 4, D);
+  // pontons latéraux
+  box(m, 9, -11, 4, 25, -7, 10, B); box(m, 9, 7, 4, 25, 11, 10, B); box(m, 9, -11, 10, 25, -7, 10, A); box(m, 9, 7, 10, 25, 11, 10, A); box(m, 12, -11, 6, 22, -11, 7, A); box(m, 12, 11, 6, 22, 11, 7, A);
+  // nez qui s'affine vers l'avant + pare-chocs
+  box(m, 25, -6, 4, 31, 6, 7, B); box(m, 32, -4, 4, 35, 4, 6, B); box(m, 25, -6, 7, 31, 6, 7, A);
+  box(m, 36, -9, 3, 37, 9, 4, '#a8a8b0'); box(m, 0, -12, 4, 1, 12, 5, '#a8a8b0');
+  // moteur et échappements
+  box(m, 3, -4, 5, 9, 4, 10, '#55555c'); box(m, 4, -3, 10, 8, 3, 11, '#6a6a72'); box(m, 3, -5, 6, 3, 5, 6, '#3a3a40');
+  box(m, -1, 2, 8, 3, 3, 9, '#d8d8de'); box(m, -1, -3, 8, 3, -2, 9, '#d8d8de'); box(m, -2, 2, 8, -2, 3, 9, '#141414'); box(m, -2, -3, 8, -2, -2, 9, '#141414');
+  // carénage arrière, aileron et plaque aux couleurs du pilote
+  box(m, 1, -9, 5, 9, -5, 11, B); box(m, 1, 5, 5, 9, 9, 11, B); box(m, 1, -9, 11, 9, 9, 11, B);
+  box(m, 1, -3, 6, 1, 3, 10, B); box(m, 0, -2, 6, 0, 2, 9, A);
+  box(m, 2, -6, 12, 3, -5, 15, '#2a2a2e'); box(m, 2, 5, 12, 3, 6, 15, '#2a2a2e'); box(m, -1, -12, 16, 4, 12, 17, A); box(m, -1, -12, 15, 4, -11, 18, B); box(m, -1, 11, 15, 4, 12, 18, B);
+  // siège
+  box(m, 10, -5, 5, 16, 5, 6, '#2a2a2e'); box(m, 10, -5, 6, 11, 5, 15, '#2a2a2e'); box(m, 10, -5, 15, 11, 5, 15, '#3a3a40');
+  // volant
+  box(m, 22, -1, 6, 23, 1, 11, '#2a2a2e'); box(m, 21, -4, 11, 22, 4, 13, '#16161a'); box(m, 21, -3, 12, 21, 3, 12, '#2a2a2e');
+  // pilote : torse, bras, grosse tête
+  const SH = o.shirt, SK = o.skin;
+  box(m, 12, -5, 7, 17, 5, 16, SH); box(m, 17, -4, 8, 17, 4, 15, o.front || SH);
+  if (o.tie) box(m, 18, 0, 9, 18, 0, 15, o.tie);
+  if (o.buttons) for (const z of [9, 12, 15]) { box(m, 18, -2, z, 18, -2, z, '#1a1a1e'); box(m, 18, 2, z, 18, 2, z, '#1a1a1e'); }
+  if (o.medals) { box(m, 18, 2, 13, 18, 3, 14, '#f2c230'); box(m, 18, -3, 13, 18, -2, 14, '#c8302a'); box(m, 18, 0, 11, 18, 0, 12, '#3a6ad0'); }
+  if (o.strap) vline(m, [18, -5, 16], [18, 5, 8], 1, o.strap);
+  vline(m, [15, -6, 15], [21, -4, 12], 2, o.arm || SK); vline(m, [15, 6, 15], [21, 4, 12], 2, o.arm || SK);
+  box(m, 21, -5, 11, 22, -4, 12, SK); box(m, 21, 4, 11, 22, 5, 12, SK);
+  box(m, 13, -2, 16, 16, 2, 17, SK);                                   // cou
+  box(m, 11, -5, 17, 19, 5, 26, SK);                                   // tête
+  box(m, 20, -1, 20, 20, 1, 21, SK); box(m, 21, 0, 20, 21, 0, 21, SK);   // nez
+  box(m, 19, -4, 23, 19, -2, 23, o.brow || '#2a1a10'); box(m, 19, 2, 23, 19, 4, 23, o.brow || '#2a1a10');
+  box(m, 19, -3, 21, 19, -2, 22, '#ffffff'); box(m, 19, 2, 21, 19, 3, 22, '#ffffff'); box(m, 19, -2, 21, 19, -2, 22, '#141010'); box(m, 19, 2, 21, 19, 2, 22, '#141010');
+  box(m, 19, -2, 18, 19, 2, 18, o.mouth || '#8a3020'); box(m, 11, -6, 20, 13, -6, 22, SK); box(m, 11, 6, 20, 13, 6, 22, SK);   // bouche, oreilles
+  if (o.extra) o.extra(m);
+  return m;
+}
+const HAIRF = {
+  crew: (c) => (m) => { box(m, 11, -5, 26, 19, 5, 28, c); box(m, 10, -5, 18, 10, 5, 27, c); box(m, 11, -6, 23, 15, -6, 27, c); box(m, 11, 6, 23, 15, 6, 27, c); },
+  paint: (m) => { box(m, 19, -5, 20, 19, -4, 21, '#2e5a22'); box(m, 19, 4, 20, 19, 5, 21, '#2e5a22'); box(m, 19, -1, 24, 19, 1, 24, '#2e5a22'); },
+  long: (m) => { box(m, 11, -5, 26, 19, 5, 28, '#1e1814'); box(m, 9, -6, 10, 10, 6, 27, '#1e1814'); box(m, 11, -6, 18, 14, -6, 27, '#1e1814'); box(m, 11, 6, 18, 14, 6, 27, '#1e1814');
+    box(m, 11, -6, 25, 19, 6, 26, '#d8302a'); box(m, 19, -5, 25, 19, 5, 26, '#e84a3a'); box(m, 5, -2, 24, 8, -1, 26, '#c02420'); box(m, 4, 1, 22, 8, 2, 24, '#c02420'); },
+  pony: (m) => { box(m, 11, -5, 26, 19, 5, 28, '#16110c'); box(m, 10, -5, 20, 10, 5, 27, '#16110c'); box(m, 11, -6, 23, 16, -6, 27, '#16110c'); box(m, 11, 6, 23, 16, 6, 27, '#16110c'); box(m, 8, -1, 16, 9, 1, 24, '#16110c'); box(m, 7, -1, 13, 8, 0, 17, '#16110c'); },
+  flattop: (m) => { box(m, 11, -5, 26, 19, 5, 32, '#16110c'); box(m, 10, -5, 19, 10, 5, 30, '#16110c'); box(m, 19, -5, 31, 19, 5, 32, '#2a2018'); },
+  shades: (m) => { HAIRF.crew('#16110c')(m); box(m, 19, -5, 21, 20, 5, 22, '#0c0c10'); box(m, 20, 2, 22, 20, 3, 22, '#6a7a90'); box(m, 20, -3, 22, 20, -2, 22, '#6a7a90'); },
+  beret: (m) => { box(m, 10, -6, 26, 19, 5, 29, '#c8241c'); box(m, 12, -7, 29, 17, -4, 30, '#e0443a'); box(m, 19, 2, 26, 19, 3, 27, '#f2c230'); box(m, 10, -5, 19, 10, 5, 25, '#3a2a1c');
+    box(m, 19, -5, 21, 20, 5, 22, '#0c0c10'); box(m, 20, 2, 22, 20, 3, 22, '#6a7a90'); }
 };
 const MODELS = {
-  jeep() { const m = V(); wheels(m, [1, 11], [-5, 5], 3);
-    box(m, 0, -4, 2, 15, 4, 3, '#5e8a36'); box(m, 10, -4, 4, 15, 4, 4, '#74a246'); box(m, 0, -4, 4, 2, 4, 4, '#5e8a36');
-    box(m, 16, -3, 2, 16, 3, 3, '#3a4a24'); box(m, 16, -3, 4, 16, -3, 4, '#ffe58a'); box(m, 16, 3, 4, 16, 3, 4, '#ffe58a');
-    box(m, 10, -4, 5, 10, -4, 6, '#2a3220'); box(m, 10, 4, 5, 10, 4, 6, '#2a3220'); box(m, 10, -3, 6, 10, 3, 6, '#9cc0c4');
-    box(m, -1, -1, 3, -1, 1, 5, '#161616'); box(m, 9, -1, 5, 9, 1, 5, '#222');
-    driver(m, 4, 4, { shirt: '#5f8a2e', arm: '#d0925e', skin: '#d0925e', hair: HAIR.crew('#3a2a1c', true) }); return m; },
-  quad() { const m = V(); wheels(m, [1, 11], [-4, 4], 4);
-    box(m, 3, -2, 3, 13, 2, 4, '#e0362b'); box(m, 1, -4, 4, 4, -3, 4, '#a82218'); box(m, 1, 3, 4, 4, 4, 4, '#a82218'); box(m, 11, -4, 4, 14, -3, 4, '#a82218'); box(m, 11, 3, 4, 14, 4, 4, '#a82218');
-    box(m, 14, -1, 4, 14, 1, 4, '#ffe58a'); box(m, 10, -3, 7, 10, 3, 7, '#222');
-    driver(m, 4, 5, { shirt: '#4e6a34', arm: '#e8ac7a', skin: '#e8ac7a', strap: '#e0b040', hair: HAIR.bandana }); return m; },
-  truck() { const m = V(); wheels(m, [1, 11], [-5, 5], 3);
-    box(m, 0, -4, 2, 15, 4, 3, '#f4f1ea'); box(m, 0, -4, 3, 15, -4, 3, '#d42a2a'); box(m, 0, 4, 3, 15, 4, 3, '#d42a2a'); box(m, 12, -3, 4, 16, 3, 4, '#d42a2a');
-    box(m, 16, -3, 2, 16, 3, 3, '#ffe58a');
-    box(m, -1, -3, 4, 1, 3, 5, '#5a5a62'); box(m, -1, -2, 6, 0, -1, 7, '#9aa0aa'); box(m, -1, 1, 6, 0, 2, 6, '#2a2a2e'); box(m, 0, 2, 7, 0, 3, 7, '#2a2a2e');
-    box(m, 9, -1, 4, 9, 1, 5, '#222');
-    driver(m, 4, 4, { shirt: '#f4f1ea', arm: '#f4f1ea', skin: '#e8ac7a', buttons: true, hair: HAIR.pony }); return m; },
-  sedan() { const m = V(); wheels(m, [1, 12], [-4, 4], 3);
-    box(m, -1, -4, 2, 17, 4, 3, '#2f6ad8'); box(m, 11, -4, 4, 17, 4, 4, '#4a86ec'); box(m, -1, -4, 4, 2, 4, 4, '#2f6ad8'); box(m, 3, -4, 4, 10, -4, 4, '#2f6ad8'); box(m, 3, 4, 4, 10, 4, 4, '#2f6ad8');
-    box(m, 10, -3, 5, 10, 3, 6, '#bfe0ec'); box(m, 18, -4, 2, 18, 4, 2, '#e8e8e8'); box(m, -2, -4, 2, -2, 4, 2, '#e8e8e8');
-    box(m, 18, -3, 3, 18, -3, 3, '#ffe58a'); box(m, 18, 3, 3, 18, 3, 3, '#ffe58a'); box(m, -2, -3, 3, -2, -3, 3, '#e0362b'); box(m, -2, 3, 3, -2, 3, 3, '#e0362b');
-    driver(m, 4, 3, { shirt: '#30343e', arm: '#30343e', skin: '#7a4a2e', front: '#ece6d8', tie: '#d02a22', mouth: '#4a2414', hair: HAIR.flattop }); return m; },
-  moto() { const m = V();
-    box(m, 0, -1, 0, 3, 1, 3, '#141414'); box(m, 13, -1, 0, 16, 1, 3, '#141414'); box(m, 1, -1, 1, 2, 1, 2, '#888'); box(m, 14, -1, 1, 15, 1, 2, '#888');
-    box(m, 3, -1, 3, 14, 1, 4, '#c8241c'); box(m, 9, -2, 5, 12, 2, 5, '#e0362b'); box(m, 2, 2, 2, 7, 2, 3, '#d0d0d0'); box(m, 14, -1, 5, 16, 1, 7, '#2a2a2e'); box(m, 16, 0, 6, 16, 0, 6, '#ffe58a'); box(m, 13, -3, 7, 13, 3, 7, '#222');
-    driver(m, 7, 5, { shirt: '#1c1c22', arm: '#1c1c22', skin: '#e0a476', hair: HAIR.shades }); return m; },
-  tank() { const m = V();
-    box(m, 0, -5, 0, 15, -4, 2, '#2a2a26'); box(m, 0, 4, 0, 15, 5, 2, '#2a2a26'); for (let x = 1; x < 15; x += 3) { box(m, x, -5, 1, x, -5, 1, '#6a6a60'); box(m, x, 5, 1, x, 5, 1, '#6a6a60'); }
-    box(m, 1, -4, 2, 14, 4, 4, '#6a8040'); box(m, 15, -3, 2, 15, 3, 3, '#5a7034');
-    box(m, 2, -3, 5, 9, 3, 6, '#7a9450'); box(m, 10, 0, 6, 19, 0, 6, '#4a5a30'); box(m, 19, -1, 5, 19, 1, 7, '#3a4628');
-    driver(m, 4, 6, { shirt: '#5a6e3a', arm: '#5a6e3a', skin: '#d0925e', medals: true, hair: HAIR.beret }); return m; }
+  jeep: () => kart({ body: '#5e8a36', dark: '#3a5a22', accent: '#e8e0c0', shirt: '#5f8a2e', skin: '#d0925e', arm: '#d0925e',
+    extra: m => { HAIRF.crew('#3a2a1c')(m); HAIRF.paint(m); box(m, 9, -10, 5, 9, -9, 20, '#2a2a2e'); box(m, 9, 9, 5, 9, 10, 20, '#2a2a2e'); box(m, 9, -10, 20, 9, 10, 21, '#2a2a2e'); box(m, 15, -10, 6, 17, -10, 6, '#ffffff'); box(m, 16, -10, 5, 16, -10, 7, '#ffffff'); box(m, 15, 10, 6, 17, 10, 6, '#ffffff'); box(m, 16, 10, 5, 16, 10, 7, '#ffffff'); } }),
+  quad: () => kart({ body: '#e0362b', dark: '#8a1a14', accent: '#ffe040', shirt: '#4e6a34', skin: '#e8ac7a', arm: '#e8ac7a', strap: '#e0b040', extra: HAIRF.long }),
+  truck: () => kart({ body: '#f4f1ea', dark: '#b8b4aa', accent: '#d42a2a', shirt: '#f8f6f0', skin: '#e8ac7a', arm: '#f8f6f0', buttons: true,
+    extra: m => { HAIRF.pony(m); box(m, -4, -6, 11, 2, -1, 11, '#2a2a2e'); box(m, -3, -5, 12, 1, -2, 12, '#3a3a40'); box(m, 3, -4, 11, 9, -3, 11, '#5a3a20'); box(m, -1, 2, 11, 1, 5, 14, '#9aa0aa'); box(m, -1, 2, 15, 1, 5, 15, '#c8c8cc'); } }),
+  sedan: () => kart({ body: '#2f6ad8', dark: '#1d4a9e', accent: '#e8e8f0', rim: '#f0f0f6', shirt: '#30343e', skin: '#7a4a2e', arm: '#30343e', front: '#ece6d8', tie: '#d02a22', brow: '#0c0806', mouth: '#4a2014', extra: HAIRF.flattop }),
+  moto: () => kart({ body: '#26262c', dark: '#141418', accent: '#e0362b', shirt: '#1c1c22', skin: '#e0a476', arm: '#1c1c22',
+    extra: m => { HAIRF.shades(m); for (let x = 12; x < 24; x += 3) { box(m, x, -10, 5, x + 1, -10, 7, '#ff8a2a'); box(m, x, 10, 5, x + 1, 10, 7, '#ff8a2a'); box(m, x + 1, -10, 6, x + 1, -10, 6, '#ffe040'); box(m, x + 1, 10, 6, x + 1, 10, 6, '#ffe040'); } } }),
+  tank: () => kart({ body: '#6a8040', dark: '#3e4c26', accent: '#4a5a30', shirt: '#5a6e3a', skin: '#d0925e', arm: '#5a6e3a', medals: true,
+    extra: m => { HAIRF.beret(m); for (const [x, y] of [[12, -9], [20, 8], [27, -4], [15, 9]]) box(m, x, y, 6, x + 2, y + 1, 8, '#3a4a24'); box(m, 31, -1, 8, 42, 0, 9, '#3a4228'); box(m, 42, -2, 7, 43, 1, 10, '#2a3020'); } })
 };
-const SW = 64, SH = 62, NF = 16;
+const SW = 72, SH = 64, NF = 16;
 function renderVox(m, th) {
-  const c = cnv(SW, SH), g = c.getContext('2d'), co = Math.cos(th), si = Math.sin(th), S = 2;
+  const c = cnv(SW, SH), g = c.getContext('2d'), co = Math.cos(th), si = Math.sin(th), S = 1;
   const vs = [];
   for (const k in m) {
-    const [x, y, z] = k.split(',').map(Number), xc = x - 8;
+    const [x, y, z] = k.split(',').map(Number), xc = x - 18;
     const d = xc * co - y * si, l = xc * si + y * co;
-    const top = !m[x + ',' + y + ',' + (z + 1)];
-    vs.push({ d, l, z, c: m[k], top });
+    const top = !m[x + ',' + y + ',' + (z + 1)], lft = !m[x + ',' + (y - 1) + ',' + z], rgt = !m[x + ',' + (y + 1) + ',' + z], bot = !m[x + ',' + y + ',' + (z - 1)];
+    vs.push({ d, l, z, c: m[k], top, lft, rgt, bot });
   }
   vs.sort((a, b) => b.d - a.d || a.z - b.z);
   for (const v of vs) {
-    const u = SW / 2 + v.l * S, w = SH - 10 - v.z * S * 0.95 - v.d * S * 0.42;
-    const f = (v.top ? 1.18 : 1) * (1 - (v.d + 10) * 0.008);
+    const u = SW / 2 + v.l * S, w = SH - 8 - v.z * S * 0.95 - v.d * S * 0.42;
+    const f = (v.top ? 1.2 : 1) * (v.lft ? 1.06 : 1) * (v.rgt ? 0.9 : 1) * (v.bot && !v.top ? 0.85 : 1) * (1 - (v.d + 20) * 0.004);
     g.fillStyle = shade(v.c, f); g.fillRect(Math.round(u - 1), Math.round(w - 1), S + 1, S + 1);
   }
   return outline(c, [16, 12, 8]);
@@ -528,7 +544,7 @@ function buildPortraits() {
   for (const pl of PILOTS) {
     const f = FRAMES[pl.id][NF / 2], g = f.getContext('2d'), d = g.getImageData(0, 0, f.width, f.height).data;
     let top = 0; outer: for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (d[(y * f.width + x) * 4 + 3] > 100) { top = y; break outer; }
-    const c = cnv(26, 22); c.getContext('2d').drawImage(f, f.width / 2 - 13, top, 26, 22, 0, 0, 26, 22); PORT[pl.id] = c;
+    const c = cnv(26, 22); c.getContext('2d').drawImage(f, f.width / 2 - 14, top, 28, 24, 0, 0, 26, 22); PORT[pl.id] = c;
   }
 }
 
@@ -701,7 +717,7 @@ let heroSel = store.get('rc_pilot', 'commando'); if (!PILOTS.find(p => p.id === 
 const ITEMS = { nitro: '🔥', rocket: '🚀', grenade: '💣', mine: '🧨', knives: '🔪', smoke: '💨' };
 function newKart(pl, i, ai) {
   const gi = (NCL - 10 - Math.floor(i / 2) * 12) % NCL, p = CL[gi], side = i % 2 ? 1 : -1;
-  return { pl, ai, x: p.x + p.nx * side * 16, y: p.y + p.ny * side * 16, a: p.a, v: 0, ci: gi, lap: 0, prog: 0, drift: false, dd: 0, dtm: 0, boostT: 0, spinT: 0, smokeT: 0, hop: 0,
+  return { pl, ai, x: p.x + p.nx * side * 16, y: p.y + p.ny * side * 16, a: p.a, v: 0, vx: 0, vy: 0, st: 0, slip: 0, ci: gi, lap: 0, prog: 0, drift: false, dd: 0, dtm: 0, boostT: 0, spinT: 0, smokeT: 0, hop: 0,
            item: null, roulT: 0, itemT: 0, fin: false, finT: 0, lane: (Math.random() - 0.5) * 30, skill: 0.9 + Math.random() * 0.08, spinA: 0, rank: i + 1, exhaust: 0 };
 }
 function startRace(demo) {
@@ -710,7 +726,7 @@ function startRace(demo) {
   if (!demo) order.splice(3, 0, PILOTS.find(p => p.id === heroSel));   // le joueur part 4e
   order.forEach((pl, i) => karts.push(newKart(pl, i, demo || pl.id !== heroSel)));
   player = demo ? karts[0] : karts.find(k => !k.ai);
-  karts.forEach(k => { if (k.ai) k.skill = demo ? 0.95 : 0.91 + Math.random() * 0.09; });
+  karts.forEach(k => { if (k.ai) k.skill = demo ? 0.97 : 0.97 + Math.random() * 0.06; });
   BOXES.forEach(b => b.t = 0);
   raceT = 0; countT = demo ? 0 : 3.6; banner = null;
   MUS.bpm = 160; MUS.tr = 1; MUS.step = 0; finalLap = false;
@@ -725,7 +741,7 @@ function rollItem(k) {
 }
 function spin(k, power) {
   if (k.spinT > 0 || k.fin) return;
-  k.spinT = power || 1.1; k.v *= 0.3; k.drift = false;
+  k.spinT = power || 1.1; k.v *= 0.3; k.vx *= 0.3; k.vy *= 0.3; k.drift = false;
   burst(k.x, k.y, 12, '#ffe27a', 60);
   if (k === player) { sfx('spin'); shake = 8; }
 }
@@ -761,44 +777,71 @@ function aiInput(k) {
   k.lane += (Math.random() - 0.5) * 30 * (1 / 60); k.lane = clamp(k.lane, -24, 24);
   const tx = p.x + p.nx * k.lane, ty = p.y + p.ny * k.lane;
   let da = Math.atan2(ty - k.y, tx - k.x) - k.a; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-  const curv = CL[(k.ci + 10) % NCL].curv, vmax = 150 * k.pl.spd;
+  const curv = Math.max(CL[(k.ci + 8) % NCL].curv, CL[(k.ci + 16) % NCL].curv * 0.9), vmax = 150 * k.pl.spd;
   let rub = 1;
-  if (player && player !== k && state === 'race') { const gap = (k.prog - player.prog) / NCL; rub = gap > 0.15 ? 0.9 : gap < -0.15 ? 1.08 : 1; }
-  const target = vmax * k.skill * rub * (1 - Math.min(0.38, curv * 0.55));
-  if (k.item && k.roulT <= 0) { k.itemT -= 1 / 60; if (k.itemT <= 0) { k.itemT = 1 + Math.random() * 3; useItem(k); } }
-  return { thr: k.v < target, brk: k.v > target + 35, steer: clamp(da * 2.4, -1, 1), drift: curv > 0.5 && k.v > 105 };
+  k.cheat = 1.02;
+  if (player && player !== k && state === 'race') {
+    const gap = (k.prog - player.prog) / NCL;
+    k.cheat = gap < 0 ? 1.04 + Math.min(0.12, -gap * 0.5) : gap > 0.2 ? 0.97 : 1.02;
+    // agressivité : s'il est tout près, il se décale sur la trajectoire du joueur pour le percuter ou le bloquer
+    const dxp = player.x - k.x, dyp = player.y - k.y, dp = Math.hypot(dxp, dyp);
+    if (dp < 55 && !player.fin) { const lp = (player.x - CL[player.ci].x) * CL[player.ci].nx + (player.y - CL[player.ci].y) * CL[player.ci].ny; k.lane += (lp - k.lane) * 0.08; }
+  }
+  const target = vmax * k.skill * rub * (1 - Math.min(0.42, curv * 0.62 * (0.75 + 0.25 * k.pl.wgt)));
+  if (k.item && k.roulT <= 0) { k.itemT -= 1 / 60; const near = player && Math.hypot(player.x - k.x, player.y - k.y) < 120; if (k.itemT <= 0 || (near && k.itemT < 1.2)) { k.itemT = 0.6 + Math.random() * 1.4; useItem(k); } }
+  const cNow = CL[(k.ci + 4) % NCL].curv;
+  if (curv > 0.6 && k.v > 95 && Math.abs(da) < 0.5) k.wantDrift = true; else if (cNow < 0.4 || Math.abs(da) > 0.7) k.wantDrift = false;
+  return { thr: k.v < target, brk: k.v > target + 30, steer: clamp(da * 2.8, -1, 1), drift: !!k.wantDrift };
 }
 function drive(k, inp, dt) {
   const pl = k.pl, s = surfAt(k.x, k.y);
   if (s === 2 && k.boostT < 0.7) { k.boostT = 0.9; if (k === player) sfx('boost'); }
-  const vmax = 150 * pl.spd * (s === 0 ? 0.45 : 1) * (k.boostT > 0 ? 1.42 : 1) * (k.smokeT > 0 ? 0.62 : 1);
+  const vmax = 150 * pl.spd * (s === 0 ? 0.45 : 1) * (k.boostT > 0 ? 1.42 : 1) * (k.smokeT > 0 ? 0.62 : 1) * (k.ai && state === 'race' ? k.cheat || 1 : 1);
   k.boostT -= dt; k.smokeT -= dt; k.hop = Math.max(0, k.hop - dt);
   if (k.fin && !k.ai) inp = aiInput(k);
-  if (k.spinT > 0) { k.spinT -= dt; k.spinA += dt * 18; k.v *= Math.max(0, 1 - 2.2 * dt); }
+  // vitesse décomposée dans le repère du véhicule : avant / latéral
+  let fx = Math.cos(k.a), fy = Math.sin(k.a);
+  let fwd = k.vx * fx + k.vy * fy, lat = -k.vx * fy + k.vy * fx;
+  // le volant ne braque pas instantanément
+  k.st += (inp.steer - k.st) * Math.min(1, dt * (Math.abs(inp.steer) > Math.abs(k.st) ? 4.5 : 8));
+  if (k.spinT > 0) { k.spinT -= dt; k.spinA += dt * 18; const d = Math.max(0, 1 - 2.2 * dt); fwd *= d; lat *= d; }
   else {
     k.spinA = 0;
-    if (inp.thr) { if (k.v < vmax) k.v = Math.min(vmax, k.v + 115 * pl.acc * dt * (k.v < 40 ? 1.6 : 1)); }
-    if (k.v > vmax) k.v -= Math.max(60, (k.v - vmax) * 2.5) * dt;
-    if (inp.brk) { k.v -= 230 * dt; if (k.v < -45) k.v = -45; }
-    if (!inp.thr && !inp.brk) k.v *= Math.max(0, 1 - 0.9 * dt);
-    const sp = Math.min(1, Math.abs(k.v) / 45);
-    let turn = inp.steer * 2.15 * pl.han * sp * (k.v < 0 ? -1 : 1);
-    if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.3 && k.v > 70 && s) { k.drift = true; k.dd = Math.sign(inp.steer); k.dtm = 0; k.hop = 0.16; if (k === player) sfx('hop'); }
+    const acc = 80 * pl.acc / (0.65 + 0.35 * pl.wgt);
+    if (inp.thr && fwd < vmax) fwd = Math.min(vmax, fwd + acc * dt * (fwd < 50 ? 1.5 : fwd > vmax * 0.75 ? 0.55 : 1));
+    if (fwd > vmax) fwd -= Math.max(50, (fwd - vmax) * 2) * dt;
+    if (inp.brk) { fwd -= 210 * dt; if (fwd < -45) fwd = -45; }
+    if (!inp.thr && !inp.brk) fwd *= Math.max(0, 1 - 0.55 * dt);
+    const sp = Math.min(1, Math.abs(fwd) / 55), hi = clamp(fwd / (150 * pl.spd), 0, 1.4);
+    // braquage limité, et encore réduit à haute vitesse (sous-virage)
+    let turn = k.st * 1.4 * pl.han * sp * (1 - 0.4 * hi) * (fwd < 0 ? -1 : 1);
+    if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.3 && fwd > 70 && s) { k.drift = true; k.dd = Math.sign(inp.steer); k.dtm = 0; k.hop = 0.16; if (k === player) sfx('hop'); }
     if (k.drift) {
-      if (!inp.drift || k.v < 45 || s === 0) {
-        if (k.dtm > 1.5) { k.boostT = Math.max(k.boostT, 1); if (k === player) sfx('turbo'); }
-        else if (k.dtm > 0.75) { k.boostT = Math.max(k.boostT, 0.55); if (k === player) sfx('turbo'); }
+      if (!inp.drift || fwd < 45 || s === 0) {
+        if (k.dtm > 1.6) { k.boostT = Math.max(k.boostT, 1.25); if (k === player) { sfx('turbo'); shake = Math.max(shake, 4); } }
+        else if (k.dtm > 0.8) { k.boostT = Math.max(k.boostT, 0.7); if (k === player) sfx('turbo'); }
         k.drift = false;
       } else {
         k.dtm += dt;
-        turn = 2.15 * pl.han * sp * k.dd * (0.6 + 0.6 * clamp(inp.steer * k.dd, -1, 1));
-        if (Math.random() < 0.8) { const col = k.dtm > 1.5 ? '#ff8a2a' : k.dtm > 0.75 ? '#5ab4ff' : '#fff2b0'; const bx2 = k.x - Math.cos(k.a) * 8, by2 = k.y - Math.sin(k.a) * 8; parts.push({ x: bx2 + Math.cos(k.a + Math.PI / 2) * 6 * (Math.random() < 0.5 ? -1 : 1), y: by2 + Math.sin(k.a + Math.PI / 2) * 6, z: 1, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, vz: 30 + Math.random() * 30, t: 0.25, col }); }
+        // en dérapage, le braquage ne souffre plus du sous-virage : c'est la seule façon de passer serré à fond
+        turn = 1.4 * pl.han * sp * k.dd * (0.95 + 0.75 * clamp(k.st * k.dd, -1, 1));
+        lat -= k.dd * fwd * 0.55 * dt;   // l'arrière part vers l'extérieur
+        if (Math.random() < 0.85) { const col = k.dtm > 1.6 ? '#ff8a2a' : k.dtm > 0.8 ? '#5ab4ff' : '#fff2b0'; const bx2 = k.x - fx * 8, by2 = k.y - fy * 8; parts.push({ x: bx2 - fy * 6 * (Math.random() < 0.5 ? -1 : 1), y: by2 + fx * 6, z: 1, vx: (Math.random() - 0.5) * 40, vy: (Math.random() - 0.5) * 40, vz: 30 + Math.random() * 30, t: 0.25, col }); }
+        if (Math.random() < 0.3) parts.push({ x: k.x - fx * 10, y: k.y - fy * 10, z: 1, vx: 0, vy: 0, vz: 15, t: 0.5, col: '#d8d8d8' });
       }
     }
     k.a += turn * dt;
   }
-  const md = k.a - (k.drift ? k.dd * 0.3 : 0);
-  k.x += Math.cos(md) * k.v * dt; k.y += Math.sin(md) * k.v * dt;
+  // on recompose la vitesse dans l'ancien repère, puis l'adhérence efface peu à peu la glisse dans le nouveau
+  let vx = fwd * fx - lat * fy, vy = fwd * fy + lat * fx;
+  fx = Math.cos(k.a); fy = Math.sin(k.a);
+  let f2 = vx * fx + vy * fy, l2 = -vx * fy + vy * fx;
+  const m0 = Math.hypot(f2, l2);
+  const grip = (k.spinT > 0 ? 1.4 : k.drift ? 2.4 : s === 0 ? 3.2 : 6.5) / (0.7 + 0.3 * pl.wgt);
+  l2 *= Math.exp(-grip * dt);
+  if (k.spinT <= 0 && f2 > 0) { const keep = k.drift ? 0.985 : 0.9, m1 = Math.hypot(f2, l2), want = m1 + (m0 - m1) * keep; f2 = Math.sqrt(Math.max(0, want * want - l2 * l2)); }
+  k.vx = f2 * fx - l2 * fy; k.vy = f2 * fy + l2 * fx; k.v = f2; k.slip = l2;
+  k.x += k.vx * dt; k.y += k.vy * dt;
   k.x = clamp(k.x, 6, MAP - 6); k.y = clamp(k.y, 6, MAP - 6);
   if (s === 0 && Math.abs(k.v) > 30 && Math.random() < 0.5) parts.push({ x: k.x, y: k.y, z: 1, vx: (Math.random() - 0.5) * 30, vy: (Math.random() - 0.5) * 30, vz: 25, t: 0.4, col: '#9c8256' });
   if (k.boostT > 0 && Math.random() < 0.9) parts.push({ x: k.x - Math.cos(k.a) * 10, y: k.y - Math.sin(k.a) * 10, z: 3, vx: -Math.cos(k.a) * 40, vy: -Math.sin(k.a) * 40, vz: 10, t: 0.25, col: Math.random() < 0.5 ? '#ff8a2a' : '#ffe27a' });
@@ -832,7 +875,7 @@ function update(dt) {
   } else raceT += dt;
   const racing = state !== 'race' || countT <= 0;
   for (const k of karts) {
-    if (!racing) { k.v = 0; continue; }
+    if (!racing) { k.v = 0; k.vx = k.vy = 0; continue; }
     drive(k, k.ai || k.fin ? aiInput(k) : playerInput(), dt);
   }
   // collisions entre véhicules
@@ -841,7 +884,7 @@ function update(dt) {
     if (d < 13 && d > 0.01) {
       const push = (13 - d) / 2, wa = b.pl.wgt / (a.pl.wgt + b.pl.wgt), wb = 1 - wa;
       a.x -= dx / d * push * wa * 2; a.y -= dy / d * push * wa * 2; b.x += dx / d * push * wb * 2; b.y += dy / d * push * wb * 2;
-      a.v *= 0.985; b.v *= 0.985;
+      a.vx *= 0.985; a.vy *= 0.985; b.vx *= 0.985; b.vy *= 0.985;
       if ((a === player || b === player) && Math.random() < 0.2) sfx('bump');
     }
   }
@@ -886,10 +929,11 @@ function update(dt) {
   if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
   shake = Math.max(0, shake - dt * 25);
   // caméra derrière le pilote suivi
-  const k = player, ca = k.a - (k.drift ? k.dd * 0.12 : 0);
+  const k = player, ca = k.a - (k.drift ? k.dd * 0.22 : 0) - (k.slip || 0) * 0.004;
   let da = ca - camA; while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-  camA += da * Math.min(1, dt * 6);
-  const dist = 70;
+  camA += da * Math.min(1, dt * 3.6);
+  const spd = clamp(Math.max(0, k.v) / 150, 0, 1.4), dist = 66 + spd * 10;
+  F = BF * (1 - 0.13 * spd);
   camX = k.x - Math.cos(camA) * dist; camY = k.y - Math.sin(camA) * dist;
   engineUpdate();
 }
@@ -977,8 +1021,8 @@ function render() {
     } else if (it.k) {
       const k = it.k, fr = FRAMES[k.pl.id];
       const view = Math.atan2(k.y - camY, k.x - camX);
-      let rel = k.a + k.spinA - view; rel = ((rel % 6.283) + 6.283) % 6.283;
-      const img = fr[Math.round(rel / (6.283 / NF)) % NF], sc = p.sc * 0.38, w = img.width * sc, h = img.height * sc;
+      let rel = k.a + k.spinA - view + (k.st || 0) * 0.22; rel = ((rel % 6.283) + 6.283) % 6.283;
+      const img = fr[Math.round(rel / (6.283 / NF)) % NF], sc = p.sc * 0.4, w = img.width * sc, h = img.height * sc;
       const hop = (k.hop > 0 ? Math.sin(k.hop / 0.16 * Math.PI) * 4 : 0) * p.sc;
       bx.fillStyle = 'rgba(0,0,0,.3)'; bx.beginPath(); bx.ellipse(p.sx, p.sy, w * 0.32, w * 0.08, 0, 0, 6.283); bx.fill();
       bx.drawImage(img, p.sx - w / 2, p.sy - h + 6 * sc - hop, w, h);
@@ -1170,7 +1214,7 @@ startRace(true);
 (document.fonts && document.fonts.load ? document.fonts.load('8px "Press Start 2P"') : Promise.resolve()).then(() => { makeArch(); }).catch(() => {});
 $('bestTitle').textContent = store.get('rc_best', null) ? 'Record : ' + fmt(store.get('rc_best', null)) : '';
 requestAnimationFrame(loop);
-if (location.hash === '#debug') window.RC = { get karts() { return karts; }, get player() { return player; }, get state() { return state; }, CL: () => CL, FRAMES, setLap: n => { player.lap = n; }, giveItem: n => { player.item = n; player.roulT = 0; }, use: () => useItem(player), sim: (sec, auto) => { if (auto) player.ai = true; for (let i = 0; i < sec * 60; i++) update(1 / 60); }, get raceT() { return raceT; } };
+if (location.hash === '#debug') window.RC = { get karts() { return karts; }, get player() { return player; }, get state() { return state; }, CL: () => CL, FRAMES, setLap: n => { player.lap = n; }, surf: (x, y) => surfAt(x, y), keys, step: n => { for (let i = 0; i < n; i++) update(1 / 60); }, giveItem: n => { player.item = n; player.roulT = 0; }, use: () => useItem(player), sim: (sec, auto) => { if (auto) player.ai = true; for (let i = 0; i < sec * 60; i++) update(1 / 60); }, get raceT() { return raceT; } };
 
 })();
 </script>
