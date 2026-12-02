@@ -1057,7 +1057,7 @@ function update(dt) {
     const inp = mode === 'arena' && (k.ai || k.fin) ? aiArena(k) : k.ai || k.fin ? aiInput(k) : playerInput();
     drive(k, inp, dt);
     let wantFire = k.ai ? inp.fire : (!k.fin && !!(keys.KeyK || keys.KeyJ || keys.ControlLeft || keys.ControlRight || touch.fire || mouseFire));
-    if (k.ai) { k.burst = (k.burst || 0) - dt; if (k.burst < -1.1) k.burst = 0.6 + Math.random() * 0.5; if (k.burst <= 0) wantFire = false; }
+    if (k.ai && mode === 'race') { k.burst = (k.burst || 0) - dt; if (k.burst < -1.1) k.burst = 0.6 + Math.random() * 0.5; if (k.burst <= 0) wantFire = false; }
     if (state === 'race' && raceT < 4) wantFire = false;
     gunUpdate(k, wantFire, dt);
   }
