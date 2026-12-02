@@ -1081,6 +1081,7 @@ function buildArena() {
   for (let i = 0; i < 10; i++) { const it = { type: 'rock', v: i % 2, x: -95 + r() * 38, z: -18 + r() * 36, ry: r() * 6, s: 1.2, r: 0 }; if (it.x > -80 && it.x < -70) continue; PROPS.rock.list.push(it); }
   // barils explosifs
   for (const [x, z, n] of [[-14, -18, 3], [14, -18, 2], [-36, -30, 3], [36, -55, 3], [-82, 24, 2], [-68, -24, 2], [44, 96, 3], [-44, 98, 2], [0, -58, 3], [70, 22, 2], [-70, 58, 2], [24, 60, 2], [-6, -47, 2]]) for (let i = 0; i < n; i++) BARRELS.push(put('barrel', r() < 0.75 ? 0 : 1, x + (i % 2) * 1.5, z + (i >> 1) * 1.5, r() * 6, 1, 0.75, { hp: 8, dead: false, barrel: true, h: 1.6 }));
+  buildNods();
   finalizeProps();
   flushStatic();
   // lumières d'ambiance : lustre du hall, lampes du tunnel (lumières fixes peu coûteuses : émissives)
@@ -1090,6 +1091,64 @@ function buildArena() {
   // points de départ et zones de patrouille
   SPAWNS = [[0, 80, Math.PI / 2], [-60, -60, -Math.PI / 4], [60, -60, -Math.PI * 3 / 4], [-75, 75, Math.PI / 4], [75, 75, Math.PI * 3 / 4], [0, -80, -Math.PI / 2]];
   MOBSPOTS = [[0, 50], [-40, 30], [40, 30], [-55, -45], [55, -45], [0, -36], [-60, 105], [60, 105], [-85, 0], [85, 10], [-20, 90], [20, -65]];
+}
+/* =====================================================================
+   CLINS D'ŒIL AU FILM (pastiches, aucun élément repris tel quel)
+   - la cabane à outils du jardin : toujours une caisse de lames de scie
+   - la chaufferie derrière le manoir : tuyaux qui crachent de la vapeur brûlante
+   - l'hydravion amarré au ponton
+   - l'enseigne « SURPLUS MILITAIRE » sur le bunker
+   ===================================================================== */
+const STEAM = { name: 'LA VAPEUR', sp: 0, kills: 0, isPlayer: false, dead: false };
+const VENTS = [];
+function signMesh(w, h, txt, bg, fg, font) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = Math.round(256 * h / w); const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = fg; g.lineWidth = 4; g.strokeRect(5, 5, c.width - 10, c.height - 10);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; let fs = c.height * 0.5; g.font = 'bold ' + fs + 'px ' + (font || 'Impact, sans-serif');
+  while (g.measureText(txt).width > c.width - 24 && fs > 8) { fs -= 2; g.font = 'bold ' + fs + 'px ' + (font || 'Impact, sans-serif'); }
+  g.fillText(txt, c.width / 2, c.height / 2 + 2);
+  for (let i = 0; i < 40; i++) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + Math.random() * 0.15) + ')'; g.fillRect(Math.random() * c.width, Math.random() * c.height, 2 + Math.random() * 12, 1 + Math.random() * 3); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+}
+function seaplane() {
+  const g = new THREE.Group(), white = mat(0xe8e4d8, { r: 0.5 }), red = mat(0xb02018, { r: 0.5 }), dark = mat(0x2a2a2a, { m: 0.5 }), glass = mat(0x2a3a48, { r: 0.1, m: 0.6 });
+  g.add(at(rbox(7, 1.3, 1.3, 0.4, white), 0, 2.2, 0)); g.add(at(rbox(7.05, 0.25, 1.32, 0.05, red), 0, 2.0, 0));
+  g.add(at(rbox(1.6, 0.6, 1.1, 0.2, glass), 1.6, 2.95, 0));
+  g.add(at(rbox(1.6, 0.14, 12, 0.05, white), 1.0, 3.3, 0)); for (const z of [-5.6, 5.6]) g.add(at(rbox(1.6, 0.16, 0.6, 0.05, red), 1.0, 3.3, z));
+  g.add(at(rbox(1.2, 1.4, 0.12, 0.05, red), -3.2, 3.2, 0)); g.add(at(rbox(1.1, 0.1, 3.2, 0.04, white), -3.2, 2.5, 0));
+  for (const z of [-1.6, 1.6]) { g.add(at(rbox(6, 0.5, 0.6, 0.25, white), 0.4, 0.35, z)); g.add(limb([1.4, 0.6, z], [1.2, 1.7, z * 0.4], 0.05, dark)); g.add(limb([-0.8, 0.6, z], [-0.8, 1.7, z * 0.4], 0.05, dark)); for (const s of [-1, 1]) g.add(limb([1.0, 2.6, s * 0.6], [1.0, 3.25, s * 2.4], 0.04, dark)); }
+  g.add(at(cyl(0.3, 0.4, 0.4, dark, 10), 3.7, 2.2, 0, 0, 0, Math.PI / 2)); g.add(at(rbox(0.08, 2.4, 0.22, 0.03, dark), 3.95, 2.2, 0));
+  return g;
+}
+let plane = null;
+function buildNods() {
+  // la cabane à outils (porte ouverte vers l'est)
+  block(-50, -49.6, -68.4, -61.6, 0, 3.2, 'wood'); block(-50, -42, -68.4, -68, 0, 3.2, 'wood'); block(-50, -42, -62, -61.6, 0, 3.2, 'wood');
+  block(-50.4, -41.6, -68.8, -61.2, 3.2, 3.5, 'roof', { noFloor: true });
+  const s1 = signMesh(4.2, 1, 'OUTILLAGE', '#3a2a18', '#e8d8a0', 'Courier New, monospace'); s1.position.set(-41.5, 3.9, -65); s1.rotation.y = Math.PI / 2; scene.add(s1);
+  // la chaufferie : tuyaux le long du mur arrière, trois bouches de vapeur
+  const pipeM = new THREE.MeshStandardMaterial({ color: 0x6a5a4a, metalness: 0.7, roughness: 0.5 });
+  const pipe = (x0, y0, z0, x1, y1, z1, r) => { const a = V3(x0, y0, z0), b = V3(x1, y1, z1), L = a.distanceTo(b), m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 10), pipeM); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V3(0, 1, 0), b.clone().sub(a).normalize()); m.castShadow = true; scene.add(m); };
+  pipe(11, 1.6, -52.6, 29, 1.6, -52.6, 0.32); pipe(11, 2.6, -52.5, 29, 2.6, -52.5, 0.2);
+  for (const x of [12, 18, 24, 28.5]) pipe(x, 0, -52.6, x, 6.8, -52.6, 0.22);
+  for (const x of [14, 20, 26]) { pipe(x, 1.6, -52.6, x, 1.6, -54, 0.3); const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10), pipeM); cap.rotation.x = Math.PI / 2; cap.position.set(x, 1.6, -54); scene.add(cap); VENTS.push({ x, z: -54, ph: (x - 14) / 6 * 1.3, on: false }); }
+  const s2 = signMesh(5, 1.1, 'DANGER — VAPEUR', '#e8c020', '#141414'); s2.position.set(20, 4.2, -52.05); s2.rotation.y = Math.PI; scene.add(s2);
+  // l'enseigne du surplus militaire sur le bunker de la plage
+  const s3 = signMesh(11, 1.8, 'SURPLUS MILITAIRE', '#3a4a22', '#f0e0b0', 'Courier New, monospace'); s3.position.set(-54, 2.5, 99.85); s3.rotation.y = Math.PI; scene.add(s3);
+  // l'hydravion amarré au bout du ponton
+  plane = seaplane(); plane.position.set(62, 0, 140); plane.rotation.y = Math.PI / 2 + 0.15; plane.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(plane);
+}
+function updateNods(dt) {
+  if (plane) { plane.position.y = Math.sin(T * 1.1) * 0.12; plane.rotation.z = Math.sin(T * 0.8) * 0.03; }
+  for (const v of VENTS) {
+    const c = (T + v.ph) % 4.2, on = c < 1.5;
+    if (on && !v.on && player && Math.hypot(player.x - v.x, player.z - v.z) < 40) sfx2('steam');
+    v.on = on; if (!on) { if (Math.random() < dt * 3) emit(SM, { x: v.x, y: 1.6, z: v.z - 0.3, vx: 0, vy: 0.8, vz: -0.5, life: 1.2, s0: 0.4, s1: 1.2, c: [col3(0xd8d8d8), col3(0xd8d8d8)], a0: 0.3, a1: 0, g: 0, drag: 1 }); continue; }
+    for (let i = 0; i < 3; i++) emit(SM, { x: v.x + (Math.random() - 0.5) * 0.3, y: 1.6, z: v.z - 0.3, vx: (Math.random() - 0.5) * 2.5, vy: 0.5 + Math.random() * 1.5, vz: -16 - Math.random() * 6, life: 0.7 + Math.random() * 0.3, s0: 0.6, s1: 3.2, c: [col3(0xf4f4f0), col3(0xc8c8c4)], a0: 0.75, a1: 0, g: -1, drag: 1.6 });
+    for (const k of karts) { if (k.dead || k.y > 3) continue; if (Math.abs(k.x - v.x) < 1.8 && k.z < v.z && k.z > v.z - 9) { damage(k, 34 * dt, k.lastHit || STEAM); k.steamT = 0.5; k.vz -= 20 * dt; if (k.isPlayer) shake = Math.max(shake, 0.2); } }
+    for (const mb of MOBS) if (!mb.dead && Math.abs(mb.x - v.x) < 1.5 && mb.z < v.z && mb.z > v.z - 8) killMob(mb, null, 0, -6);
+  }
 }
 /* =====================================================================
    EFFETS « BLOCKBUSTER » : onde de choc, roues qui volent, explosions en chaîne, arrêt sur impact
@@ -1178,14 +1237,14 @@ function crateModel(type) {
   return g;
 }
 const CRATE_GEO = {}; for (const t in ITEMS) CRATE_GEO[t] = bake(crateModel(t));
-const CRATE_SPOTS = [[0, -37, 1.3], [0, 30, 0], [-55, 40, 0], [55, 40, 0], [-86, 4, 0], [86, 2, 0], [-40, -66, 0], [40, -66, 0], [20, -37, 7.4], [-20, -37, 7.4], [-75, 0, 0], [50, 140, 0.8], [-54, 105, 3.6], [0, 105, 0], [-30, 75, 0], [30, 75, 0]];
+const CRATE_SPOTS = [[0, -37, 1.3], [0, 30, 0], [-55, 40, 0], [55, 40, 0], [-86, 4, 0], [86, 2, 0], [-40, -66, 0], [40, -66, 0], [20, -37, 7.4], [-20, -37, 7.4], [-75, 0, 0], [50, 140, 0.8], [-54, 105, 3.6], [0, 105, 0], [-30, 75, 0], [30, 75, 0], [-46, -65, 0, 'saw']];
 function rollItem() { let tot = 0; for (const t in ITEMS) tot += ITEMS[t].w; let v = Math.random() * tot; for (const t in ITEMS) { v -= ITEMS[t].w; if (v <= 0) return t; } return 'rocket'; }
 function setupCrates() {
   for (const c of CRATES) { scene.remove(c.m); scene.remove(c.icon); }
-  CRATES = CRATE_SPOTS.map(([x, z, y]) => { const c = { x, z, y, t: 0, type: 'rocket', m: new THREE.Mesh(CRATE_GEO.rocket, VCOL()), icon: new THREE.Sprite(new THREE.SpriteMaterial({ map: ICON_TEX.rocket, fog: false, depthWrite: false })) };
+  CRATES = CRATE_SPOTS.map(([x, z, y, fixed]) => { const c = { x, z, y, fixed, t: 0, type: 'rocket', m: new THREE.Mesh(CRATE_GEO.rocket, VCOL()), icon: new THREE.Sprite(new THREE.SpriteMaterial({ map: ICON_TEX.rocket, fog: false, depthWrite: false })) };
     c.m.castShadow = true; c.icon.scale.set(1.6, 1.6, 1); scene.add(c.m, c.icon); refill(c); return c; });
 }
-function refill(c) { c.type = rollItem(); c.m.geometry = CRATE_GEO[c.type]; c.icon.material.map = ICON_TEX[c.type]; c.icon.material.needsUpdate = true; c.t = 0; c.m.visible = c.icon.visible = true; }
+function refill(c) { c.type = c.fixed || rollItem(); c.m.geometry = CRATE_GEO[c.type]; c.icon.material.map = ICON_TEX[c.type]; c.icon.material.needsUpdate = true; c.t = 0; c.m.visible = c.icon.visible = true; }
 
 let karts = [], player = null, state = 'intro', T = 0, matchT = 0, countT = 0, outOrder = [], banner = null, feed = [], shake = 0, hurtT = 0, demo = true, popups = [];
 let slowT = 0, killCam = null, bubble = null, endT = -1, takedowns = 0;
@@ -1425,7 +1484,7 @@ function destroy(k, why) {
   const killer = k.lastHit && k.lastHit !== k && !k.lastHit.dead ? k.lastHit : (k.lastHit && k.lastHit !== k ? k.lastHit : null);
   if (killer) { killer.kills++; killer.sp = Math.min(1, killer.sp + 0.25); }
   feed.unshift({ t: 5, txt: why ? k.name + ' ' + why : killer ? killer.name + ' > ' + k.name : k.name + ' A EXPLOSÉ', me: (killer && killer.isPlayer) || k.isPlayer }); feed.length = Math.min(feed.length, 4);
-  if (killer && killer.isPlayer) { sfx('kill'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
+  if (killer && killer.isPlayer) { sfx('kill'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: k.steamT > 0 ? 'VA TE DÉTENDRE !' : PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
     banner = { txt: why ? 'NOYÉ !' : 'TAKEDOWN !', t: 1.8, col: '#ffd040', big: true, y: 0.8, k: 0.7 }; takedowns++; }
   if (k.isPlayer) { banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; sfx('lose'); }
   const alive = karts.filter(o => !o.dead);
@@ -1641,7 +1700,7 @@ function update(dt) {
   const fight = countT <= 0;
   if (fight) matchT += dt;
   for (const k of karts) {
-    k.inv = Math.max(0, k.inv - dt); k.lastHitT -= dt; if (k.lastHitT <= 0) k.lastHit = null; k.wcd -= dt; k.mini = Math.max(0, k.mini - dt);
+    k.inv = Math.max(0, k.inv - dt); if (k.steamT > 0) k.steamT -= dt; k.lastHitT -= dt; if (k.lastHitT <= 0) k.lastHit = null; k.wcd -= dt; k.mini = Math.max(0, k.mini - dt);
     if (k.parked) { k.vx = k.vz = 0; continue; }
     if (k.dead) { k.vy -= 26 * dt; k.y += k.vy * dt; const g = groundAt(k.x, k.z, k.y); if (k.y <= g) { k.y = g; k.vy = Math.abs(k.vy) > 4 ? -k.vy * 0.3 : 0; k.vx *= 0.85; k.vz *= 0.85; k.spin *= 0.6; } k.x += k.vx * dt; k.z += k.vz * dt; k.a += k.spin * dt;
       if (Math.random() < 0.35) { smoke(k.x, k.y + 1.5, k.z, 1.4, 1, true, 4, 2.2); if (Math.random() < 0.6) fire(k.x, k.y + 1.2, k.z, 1.2, 1, 1.2, 3); } continue; }
@@ -1655,7 +1714,7 @@ function update(dt) {
     if (fight) k.sp = Math.min(1, k.sp + dt * 0.012);
   }
   carCollisions();
-  updateWeapons(dt); updateSaws(dt); updateMobs(dt); titleFX(dt); updateFX2(dt);
+  updateWeapons(dt); updateSaws(dt); updateMobs(dt); updateNods(dt); titleFX(dt); updateFX2(dt);
   for (const c of CRATES) { if (c.t > 0) { c.t -= dt; if (c.t <= 0) refill(c); } c.m.position.set(c.x, c.y, c.z); c.m.rotation.y = T * 0.6; c.icon.position.set(c.x, c.y + 2.4 + Math.sin(T * 3 + c.x) * 0.25, c.z); }
   if (demo && fight && karts.filter(k => !k.dead).length <= 1) startMatch(true);
   MUS.boss = !demo && state === 'race' && karts.filter(k => !k.dead).length <= 3;
@@ -1797,7 +1856,7 @@ function drawHUD(rdt) {
 }
 
 /* ---------- nouveaux bruitages ---------- */
-GAP.mini = 35; GAP.flame = 90; GAP.saw = 120; GAP.glass = 90; GAP.crunch = 140; GAP.scream = 160; GAP.splash = 300;
+GAP.mini = 35; GAP.steam = 400; GAP.flame = 90; GAP.saw = 120; GAP.glass = 90; GAP.crunch = 140; GAP.scream = 160; GAP.splash = 300;
 function sfx2(n) {
   if (!AC || muted) return;
   const now = performance.now(); if (lastS[n] && now - lastS[n] < (GAP[n] || 0)) return; lastS[n] = now;
@@ -1810,6 +1869,7 @@ function sfx2(n) {
     case 'special': nzf({ type: 'bandpass', f0: 200, f1: 3500, q: 1, dur: 0.7, vol: 0.4 }); [440, 554, 659, 880].forEach((f, i) => osc(f, 0.09, 'p25', 0.07, t + i * 0.06)); break;
     case 'saw': tn({ f0: 1700 * r, f1: 2600, dur: 0.45, vol: 0.05, type: 'sawtooth' }); nzf({ type: 'highpass', f0: 4000, dur: 0.3, vol: 0.12 }); break;
     case 'flame': nzf({ type: 'bandpass', f0: 500 * r, q: 0.7, dur: 0.16, vol: 0.28 }); nzf({ type: 'lowpass', f0: 220, dur: 0.16, vol: 0.3, buf: brownBuf }); break;
+    case 'steam': nzf({ type: 'highpass', f0: 2500, dur: 1.4, vol: 0.22, atk: 0.05 }); nzf({ type: 'bandpass', f0: 5000, q: 1, dur: 1.3, vol: 0.1 }); break;
     case 'splash': nzf({ type: 'lowpass', f0: 2500, f1: 300, dur: 1.2, vol: 0.5 }); tn({ f0: 90, f1: 40, dur: 0.4, vol: 0.4 }); break;
   }
 }
