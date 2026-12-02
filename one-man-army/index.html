@@ -1091,7 +1091,7 @@ function spawnTick(dt) {
     banner = { text: 'LE GÉNÉRAL ARRIVE', t: 3 }; quote = null; equote = { text: 'Tu ne quitteras pas ce camp vivant, ' + heroName() + ' !', t: 3.5, ent: boss }; sfx('boss'); shake = 14;
     MUS.bpm = 168; MUS.tr = Math.pow(2, 2 / 12); MUS.boss = true; MUS.step = 128;
   }
-  if (T >= nextMini && T < BOSS_TIME - 20) { nextMini += 150; spawnEnemy('mini'); banner = { text: 'MASTODONTE !', t: 2 }; sfx('boss'); }
+  if (T >= nextMini && T < BOSS_TIME - 20) { nextMini += 150; spawnEnemy('mini'); banner = { text: 'COOKE LE BÉRET VERT !', t: 2.4 }; sfx('boss'); }
   const rate = bossSpawned ? 1.2 : 0.7 + T / 40;
   spawnAcc += rate * dt;
   while (spawnAcc >= 1) { spawnAcc--; if (enemies.length < MAX_EN) spawnEnemy(pickType()); }
@@ -1751,14 +1751,14 @@ function render() {
     ctx.fillStyle = '#000'; ctx.fillRect(bxp - 3, by - 3, bw + 6, 14);
     ctx.fillStyle = '#5a1410'; ctx.fillRect(bxp, by, bw, 8);
     ctx.fillStyle = '#e0362b'; ctx.fillRect(bxp, by, bw * Math.max(0, bigE.hp / bigE.maxHp), 8);
-    pxText(bigE.type === 'boss' ? 'LE GÉNÉRAL' : 'MASTODONTE', VW / 2, by + 26, 9, '#fff');
+    pxText(bigE.type === 'boss' ? 'LE GÉNÉRAL' : 'COOKE LE BÉRET VERT', VW / 2, by + 26, 9, '#fff');
     const ex = toScreenX(bigE.x), ey = toScreenY(bigE.y);
     if (ex < 0 || ex > VW || ey < 0 || ey > VH) {
       const a = Math.atan2(ey - VH / 2, ex - VW / 2), ax = clamp(VW / 2 + Math.cos(a) * VW, 24, VW - 24), ay = clamp(VH / 2 + Math.sin(a) * VH, 100, VH - 24);
       ctx.save(); ctx.translate(ax, ay); ctx.rotate(a); ctx.fillStyle = '#ff3b30'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.fill(); ctx.restore();
     }
   }
-  if (banner && Math.floor(banner.t * 6) % 4 !== 0) pxText(banner.text, VW / 2, VH * 0.3, Math.min(26, VW / 19), '#f2c230');
+  if (banner && Math.floor(banner.t * 6) % 4 !== 0) pxText(banner.text, VW / 2, VH * 0.3, Math.min(26, VW / 19, (VW - 24) / (banner.text.length * 1.05)), '#f2c230');
   if (joy.on && state === 'play') {
     ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 3; ctx.strokeRect(joy.ox - 50, joy.oy - 50, 100, 100);
     const dx = joy.x - joy.ox, dy = joy.y - joy.oy, l = Math.hypot(dx, dy), m = Math.min(l, 50) / (l || 1);
