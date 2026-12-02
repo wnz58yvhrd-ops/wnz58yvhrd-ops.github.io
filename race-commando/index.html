@@ -24,9 +24,18 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;touch-action
 h1{font-family:var(--hd);font-weight:400;font-size:clamp(50px,12.5vw,150px);line-height:.9;margin:2vh 0 0;letter-spacing:.04em;position:relative}
 h1 .w{display:inline-block}
 h1 .w1{font-size:.42em;letter-spacing:.55em;padding-left:.55em;color:#7ad8ff;text-shadow:0 0 4px #fff,0 0 10px #3ab0ff,0 0 24px #1a70ff,0 0 48px #0a40c0;animation:flick 5s infinite}
-h1 .w2{background:linear-gradient(180deg,#ffffff 0%,#c8d8f0 30%,#5a6a8a 48%,#0a1020 50%,#3a4a6a 54%,#a8c0e0 72%,#fff 86%,#7a8aa8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding:0 .06em;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 8px #2a90ff) drop-shadow(0 0 22px rgba(30,100,255,.7)) drop-shadow(4px 6px 0 #000);transform:skewX(-6deg)}
+h1 .w2{background:linear-gradient(180deg,#ffffff 0%,#c8d8f0 30%,#5a6a8a 48%,#0a1020 50%,#3a4a6a 54%,#a8c0e0 72%,#fff 86%,#7a8aa8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding:0 .06em;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 8px #2a90ff) drop-shadow(0 0 22px rgba(30,100,255,.7)) drop-shadow(4px 6px 0 #000);transform:skewX(-6deg);background-size:100% 260%;animation:chrome 5s ease-in-out infinite alternate}
+@keyframes chrome{0%{background-position:0 0}100%{background-position:0 100%}}
 h1::after{content:"";position:absolute;left:4%;right:4%;bottom:-.08em;height:3px;background:linear-gradient(90deg,transparent,#ff2a30 20%,#fff 50%,#ff2a30 80%,transparent);box-shadow:0 0 12px #ff2a30,0 0 30px #ff2a30}
 @keyframes flick{0%,100%,40%,44%,80%{opacity:1}42%{opacity:.25}43%{opacity:.9}81%{opacity:.4}}
+.smoke{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden}
+.smoke i{position:absolute;width:80vw;height:42vh;border-radius:50%;background:radial-gradient(closest-side,rgba(230,190,200,.30),rgba(200,120,140,.12) 55%,transparent);filter:blur(14px);animation:drift 30s linear infinite;opacity:0}
+.smoke i:nth-child(1){bottom:-8vh;animation-duration:34s}
+.smoke i:nth-child(2){bottom:2vh;animation-duration:27s;animation-delay:-9s}
+.smoke i:nth-child(3){bottom:-14vh;animation-duration:40s;animation-delay:-20s}
+.smoke i:nth-child(4){top:28vh;height:28vh;animation-duration:46s;animation-delay:-6s}
+.smoke i:nth-child(5){top:10vh;height:24vh;animation-duration:52s;animation-delay:-30s}
+@keyframes drift{0%{transform:translateX(-70vw);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateX(100vw);opacity:0}}
 .sub2{display:inline-block;font-family:var(--px);font-size:clamp(8px,2.2vw,12px);color:#ff6a50;letter-spacing:.3em;margin:14px 0 0;padding:6px 10px;background:rgba(0,0,0,.6);text-shadow:0 0 8px #ff2a10}
 h1 .w1{font-size:.55em;color:var(--gold);letter-spacing:.3em}
 h1 .w2{background:linear-gradient(#fff 0%,#9ab4d8 45%,#2a3a5a 50%,#e0c8a0 75%,#fff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding:0 .05em}
@@ -77,7 +86,8 @@ tr.me td{color:#ffe27a;background:#352b1b}
 .press small{display:block;font-size:.6em;color:#a39b82}
 @keyframes blink{50%{opacity:0}}
 h1 .w{display:inline-block}
-.slam h1 .w{animation:slam .38s cubic-bezier(.2,1.6,.4,1) both}.slam h1 .w2{animation-delay:.93s}
+.slam h1 .w1{animation:slam .38s cubic-bezier(.2,1.6,.4,1) both,flick 5s 1s infinite}.slam h1 .w2{animation:slam2 .38s cubic-bezier(.2,1.6,.4,1) .93s both,chrome 5s ease-in-out 1.4s infinite alternate}
+@keyframes slam2{0%{transform:skewX(-6deg) scale(4);opacity:0}60%{opacity:1}100%{transform:skewX(-6deg) scale(1);opacity:1}}
 .slam .after{animation:fadein .5s 1.6s both}
 @keyframes slam{0%{transform:scale(4);opacity:0}60%{opacity:1}100%{transform:scale(1);opacity:1}}
 @keyframes fadein{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -98,10 +108,11 @@ h1 .w{display:inline-block}
 <div class="screen on" id="sIntro"><div class="press">APPUIE POUR COMMENCER<small>touche l'écran ou n'importe quelle touche</small></div></div>
 
 <div class="screen" id="sTitle">
-  <div><h1><span class="w w1">RACE</span><br><span class="w w2">COMMANDO</span></h1><div class="sub2">ARÈNE 1 · L'ÎLE DU DICTATEUR</div></div>
+  <div class="smoke"><i></i><i></i><i></i><i></i><i></i></div>
+  <div><h1><span class="w w1">RACE</span><br><span class="w w2">COMMANDO</span></h1><div class="sub2">ARENE 1 · L'ILE DU DICTATEUR</div></div>
   <div class="after">
     <div class="tag">Pas de règles. Pas de pitié. Pas de prisonniers.</div>
-    <div><button class="btn" id="bStart">ENTRER DANS LE VIDÉOCLUB</button></div>
+    <div><button class="btn" id="bStart">ENTRER DANS LE VIDEOCLUB</button></div>
     <p class="ctrl"><b>↑ / Z</b> accélérer · <b>↓ / S</b> freiner · <b>← → / Q D</b> tourner · <b>ESPACE</b> déraper · <b>K / Ctrl / clic</b> mitrailleuse · <b>E</b> arme · <b>TAB / C</b> changer d'arme · <b>R</b> coup spécial<br>Roule sur les caisses colorées pour ramasser des armes. Dernier debout gagne.<br>Sur mobile : accélération automatique, boutons à l'écran.</p>
     <div class="best" id="bestTitle"></div>
   </div>
@@ -117,7 +128,7 @@ h1 .w{display:inline-block}
 <div class="screen" id="sResult">
   <h2 id="resTitle">FIN DU COMBAT</h2>
   <table id="resTable"></table>
-  <div><button class="btn" id="bRetry">REJOUER</button><button class="btn alt" id="bChange">RETOUR AU VIDÉOCLUB</button></div>
+  <div><button class="btn" id="bRetry">REJOUER</button><button class="btn alt" id="bChange">RETOUR AU VIDEOCLUB</button></div>
   <div class="best" id="resBest"></div>
 </div>
 
@@ -1145,7 +1156,7 @@ const glowTex = softTex;
 function addHeadlights(car, x, zs, y) { for (const z of zs) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff0b0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55 })); s.position.set(x, y, z); s.scale.set(0.8, 0.8, 1); car.body.add(s); } }
 function newKart(def, slot, isPlayer) {
   const car = carModel(def.id); scene.add(car.root);
-  if (def.id === 'commando') addHeadlights(car, 2.35, [-0.55, 0.55], 1.05); else addHeadlights(car, 2.45, [-0.6, 0.6], 1.0);
+  if (def.id === 'commando') { addHeadlights(car, 2.35, [-0.55, 0.55], 1.05); addBeams(car, 2.4, [-0.55, 0.55], 1.05); } else { addHeadlights(car, 2.45, [-0.6, 0.6], 1.0); addBeams(car, 2.5, [-0.6, 0.6], 1.0); }
   const [x, z, a] = SPAWNS[slot];
   return {
     def, name: def.name, isPlayer, car, x, z, y: 0, vy: 0, air: false, a, vx: 0, vz: 0, yawRate: 0, steerVis: 0, roll: 0, pitch: 0, spin: 0, fwd: 0,
@@ -1172,9 +1183,31 @@ function startMatch(isDemo) {
   matchT = 0; countT = isDemo ? 0 : 3.6; outOrder = []; feed = []; banner = null; popups = []; slowT = 0; killCam = null; bubble = null; endT = -1;
   if (isDemo) parkForTitle();
 }
-// écran titre : les véhicules garés côte à côte devant le manoir, phares allumés
+// écran titre : les véhicules garés en V devant le manoir, phares allumés dans la fumée
+const TZ = 22, TITLE_SLOTS = [[0, 63 + TZ], [-6.8, 61.6 + TZ], [6.8, 61.6 + TZ], [-13.4, 59.4 + TZ], [13.4, 59.4 + TZ], [-20, 56.6 + TZ]];
 function parkForTitle() {
-  karts.forEach((k, i) => { k.x = -16 + i * 6.4; k.z = 58 + Math.abs(i - 2.5) * 1.6; k.a = -Math.PI / 2 + (i - 2.5) * 0.06; k.vx = k.vz = 0; k.parked = true; });
+  karts.forEach((k, i) => { const [x, z] = TITLE_SLOTS[i]; k.x = x; k.z = z; k.y = 0; k.a = -Math.PI / 2 - x * 0.014; k.vx = k.vz = 0; k.parked = true; });
+}
+// faisceaux des phares (cônes additifs qui s'estompent avec la distance)
+const beamGeo = new THREE.ConeGeometry(2.4, 15, 18, 1, true); beamGeo.translate(0, -7.5, 0); beamGeo.rotateZ(Math.PI / 2 - 0.07);
+const beamMat = new THREE.ShaderMaterial({ vertexShader: 'varying float v; void main(){ v = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'varying float v; void main(){ gl_FragColor = vec4(1.0, 0.85, 0.6, pow(v, 2.4) * 0.11); }', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+function addBeams(car, x, zs, y) { car.beams = zs.map(z => { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(x, y, z); b.visible = false; car.body.add(b); return b; }); }
+// nappe de fumée au sol (grandes cartes de fumée qui dérivent)
+const FOG = [], fogMat = new THREE.SpriteMaterial({ map: puffTex, color: 0xa87868, transparent: true, opacity: 0.13, depthWrite: false });
+for (let i = 0; i < 40; i++) { const sp = new THREE.Sprite(fogMat); const s = 6 + Math.random() * 8; sp.scale.set(s * 1.8, s * 0.42, 1); sp.userData = { x: -42 + Math.random() * 84, z: 62 + Math.random() * 28, y: 0.3 + Math.random() * 0.8, v: 0.35 + Math.random() * 0.6 }; sp.visible = false; scene.add(sp); FOG.push(sp); }
+const titleLights = [[-7, 92], [7, 92], [0, 94]].map(([x, z]) => { const l = new THREE.PointLight(0xffc888, 0, 22, 1.6); l.position.set(x, 1.4, z); scene.add(l); return l; });
+let titleOn = null;
+function titleFX(dt) {
+  const on = state === 'intro' || state === 'title' || state === 'select';
+  if (on !== titleOn) { titleOn = on; for (const f of FOG) f.visible = on; for (const l of titleLights) l.intensity = on ? 90 : 0;
+    // on dégage le décor qui boucherait les plans (sacs de sable, palmiers…), remis en place pour le combat
+    for (const n in PROPS) for (const it of PROPS[n].list) if (it.im && Math.abs(it.x) < 30 && it.z > 70 && it.z < 120) { if (on) hideProp(it); else if (!it.dead) showProp(it); } }
+  for (const k of karts) if (k.car.beams) for (const b of k.car.beams) b.visible = on && k.parked;
+  if (!on) return;
+  for (const f of FOG) { const u = f.userData; u.x += u.v * dt; if (u.x > 42) u.x = -42; f.position.set(u.x, u.y + Math.sin(T * 0.3 + u.z) * 0.15, u.z); }
+  // pots d'échappement qui fument au ralenti
+  for (const k of karts) if (k.parked && Math.random() < dt * 2.5) { const f = fwdOf(k); smoke(k.x - f.x * 2.5, 0.6, k.z - f.z * 2.5, 0.5, 1, false, 0.6, 2.6); }
 }
 
 /* =====================================================================
@@ -1520,7 +1553,7 @@ function update(dt) {
     if (fight) k.sp = Math.min(1, k.sp + dt * 0.012);
   }
   carCollisions();
-  updateWeapons(dt); updateMobs(dt);
+  updateWeapons(dt); updateMobs(dt); titleFX(dt);
   for (const c of CRATES) { if (c.t > 0) { c.t -= dt; if (c.t <= 0) refill(c); } c.m.position.set(c.x, c.y, c.z); c.m.rotation.y = T * 0.6; c.icon.position.set(c.x, c.y + 2.4 + Math.sin(T * 3 + c.x) * 0.25, c.z); }
   if (demo && fight && karts.filter(k => !k.dead).length <= 1) startMatch(true);
   for (const L of LIGHTS) { L.t -= dt; L.l.intensity = L.t > 0 ? L.i0 * (L.t / L.d) : 0; }
@@ -1537,6 +1570,7 @@ function update(dt) {
    RENDU
    ===================================================================== */
 const camPos = V3(0, 10, 0), camLook = V3(0, 0, 0);
+let titleFade = 0;
 function placeCars(dt) {
   for (const k of karts) {
     const c = k.car;
@@ -1560,9 +1594,13 @@ function camClip(from, to) {   // la caméra ne traverse pas les murs ni les pla
   return from.clone().addScaledVector(d, best);
 }
 function updateCamera(rdt) {
-  if (state !== 'race' && state !== 'pause' && state !== 'result') {   // plan cinéma : les véhicules garés
-    const t = T * 0.08; camera.position.set(Math.sin(t) * 7, 2.2 + Math.sin(t * 0.7) * 0.4, 82 - Math.cos(t) * 3); camera.lookAt(0, 2.4, 58); setFov(80);
-    sunL.target.position.set(0, 0, 58); sunL.position.set(SUNDIR.x * 80, SUNDIR.y * 120, 58 + SUNDIR.z * 80);
+  if (state !== 'race' && state !== 'pause' && state !== 'result') {   // bande-annonce : 3 plans qui s'enchaînent
+    const SH = 8, n = Math.floor(T / SH) % 3, u = (T % SH) / SH, e = u * u * (3 - 2 * u);
+    if (n === 0) { camera.position.set(-15 + 30 * e, 1.5, 103); camera.lookAt(0, 2.2, 81); setFov(68); }              // travelling latéral rasant
+    else if (n === 1) { camera.position.set(-6.2 + 2.4 * e, 0.85, 94 - 1.6 * e); camera.lookAt(0.4, 1.7, 84); setFov(52); } // contre-plongée sur John
+    else { camera.position.set(5 - 3 * e, 1.6 + 10 * e, 114 - 4 * e); camera.lookAt(0, 2.6 - 0.6 * e, 79); setFov(72); }    // grue qui révèle le manoir
+    titleFade = Math.max(0, 1 - Math.min(u, 1 - u) / 0.06);
+    sunL.target.position.set(0, 0, 80); sunL.position.set(SUNDIR.x * 80, SUNDIR.y * 120, 80 + SUNDIR.z * 80);
     sunDisc.position.set(camera.position.x + SUNDIR.x * 600, 40, camera.position.z + SUNDIR.z * 600); sunDisc.lookAt(camera.position); return;
   }
   const k = player; if (!k) return;
@@ -1607,6 +1645,10 @@ function buildMini() {
 }
 function drawHUD(rdt) {
   hx.clearRect(0, 0, W, H); hx.imageSmoothingEnabled = false;
+  if (state === 'title' || state === 'intro') {   // format cinémascope + fondus entre les plans
+    const bh = Math.round(H * 0.075); hx.fillStyle = '#000'; hx.fillRect(0, 0, W, bh); hx.fillRect(0, H - bh, W, bh);
+    if (titleFade > 0) { hx.fillStyle = 'rgba(0,0,0,' + titleFade.toFixed(3) + ')'; hx.fillRect(0, 0, W, H); }
+  }
   if (state !== 'race' && state !== 'pause') return;
   const P = player, sm = W < 300;
   txt(P.name, 6, 12, 8, '#ffd040');
@@ -1865,7 +1907,7 @@ $('loading').remove();
 requestAnimationFrame(loop);
 if (location.hash === '#debug') window.RC = {
   get karts() { return karts; }, get player() { return player; }, get state() { return state; }, get matchT() { return matchT; }, get mobs() { return MOBS; }, keys, touch,
-  go, openSelect, special: () => special(player), useWeapon: () => useWeapon(player), showResults,
+  go, openSelect, setT(t) { T = t; }, special: () => special(player), useWeapon: () => useWeapon(player), showResults,
   tp(x, z, a, y) { player.x = x; player.z = z; player.y = groundAt(x, z, y || 0); if (a !== undefined) player.a = a; player.vx = player.vz = 0; },
   step(n) { for (let i = 0; i < n; i++) update(STEP); },
   sim(sec, auto) { const n = Math.round(sec / STEP); for (let i = 0; i < n; i++) { if (auto && !player.dead) { const inp = aiInput(player, STEP); keys.ArrowLeft = inp.steer > 0.25; keys.ArrowRight = inp.steer < -0.25; keys.ArrowUp = !inp.brake; keys.ArrowDown = !!inp.brake; keys.KeyK = !!player.target; if (Math.random() < 0.01) useWeapon(player); if (player.sp >= 1) special(player); } update(STEP); if (slowT > 0) slowT -= STEP; } keys.ArrowLeft = keys.ArrowRight = keys.ArrowUp = keys.ArrowDown = keys.KeyK = false; },
