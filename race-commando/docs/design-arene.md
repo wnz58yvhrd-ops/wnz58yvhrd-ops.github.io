@@ -102,3 +102,19 @@ Objectif : un jeu fun, plein de références, qui donne envie aux auditeurs du p
   - Un thème par arène, en pastiche du style musical de chaque film (instrumentation, rythme, ambiance) : percussions métalliques et cuivres façon *Commando*, cuivres héroïques façon *Rambo*, synthés et frappes métalliques façon *Terminator*, etc.
   - Aucune reprise de mélodie existante : on évoque le style, pas les notes.
 - **Rappel droits** : pas de sons ni de musiques extraits des jeux Twisted Metal ou des films, ils sont protégés.
+
+## Illustrations des jaquettes : ressources Adobe de Mathieu (accord donné le 2 décembre 2026)
+- Mathieu autorise l'utilisation de son compte Adobe (connecteur Adobe) pour les visuels.
+- Test du 2 décembre : la recherche Adobe Stock en filtre gratuit (`pricing: free`, `Photo`) fonctionne.
+  - 831 résultats pour un « soldat musclé, peintures de camouflage, mitrailleuse ».
+  - Exemples gratuits : 168035493 (soldat avec camouflage sur le visage), 334050717, 314081298.
+- **Méthode prévue** :
+  - chercher une photo gratuite par pilote (modèle anonyme : jamais un vrai acteur) ;
+  - l'obtenir via `asset_license_and_download_stock` (sans frais pour les images gratuites) ;
+  - détourer le personnage (`image_remove_background`) ;
+  - le styliser en « peinture de jaquette 80s » (effets Adobe, ou filtre canvas maison : postérisation, grain, lumière de bord orange et bleue) ;
+  - l'intégrer dans la jaquette.
+- **Points de vigilance** :
+  - vérifier que la licence Adobe Stock couvre l'intégration dans un jeu web public ;
+  - n'utiliser que des modèles anonymes, jamais le visage d'un vrai acteur ;
+  - les personnages restent des pastiches originaux.
