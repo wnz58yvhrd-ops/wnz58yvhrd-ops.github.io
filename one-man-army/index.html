@@ -717,140 +717,182 @@ const shadowOf = w => SHADOWS[w] || (SHADOWS[w] = shadowSpr(w));
 /* =====================================================================
    CAMP MILITAIRE — décor généré par morceaux (chunks) et mis en cache
    ===================================================================== */
-const CHK = 128, chunks = new Map();
+const CHK = 192, chunks = new Map();
+const ROAD0 = CHK / 2 - 22, ROADW = 44;
 const roadH = j => hash(77, j) % 3 === 0;
 const roadV = i => hash(i, 91) % 3 === 0;
-let SOL = null;
+let SOL = null, OBJ = null;
 const solid = (x, y, w, h, low) => { if (SOL) SOL.push([x | 0, y | 0, w, h, low ? 1 : 0]); };
 function px(g, c, x, y, w, h) { g.fillStyle = c; g.fillRect(x | 0, y | 0, w || 1, h || 1); }
 function pick2(a, R) { return a[(R() * a.length) | 0]; }
-function propTent(g, x, y) {
-  const L = x - 17, T = y - 12;
-  solid(L + 1, T + 4, 32, 19);
-  px(g, 'rgba(0,0,0,.25)', L + 3, T + 4, 34, 24);
-  px(g, '#7a9248', L, T, 34, 12); px(g, '#5c7438', L, T + 12, 34, 12);
-  px(g, '#8fa15c', L, T + 10, 34, 2);
-  for (let k = 4; k < 34; k += 7) px(g, '#4a5a30', L + k, T + 13, 1, 11);
-  px(g, '#2e3519', L, T, 34, 1); px(g, '#2e3519', L, T + 23, 34, 1); px(g, '#2e3519', L, T, 1, 24); px(g, '#2e3519', L + 33, T, 1, 24);
-  for (let r = 0; r < 10; r++) px(g, '#221f14', x - (r >> 1), T + 14 + r, (r >> 1) * 2 + 1, 1);
-  px(g, '#c9b98a', L - 2, T - 2); px(g, '#c9b98a', L + 35, T - 2); px(g, '#c9b98a', L - 2, T + 25); px(g, '#c9b98a', L + 35, T + 25);
+function cnv(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function pline(g, c, x0, y0, x1, y1, w) { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) || 1; for (let i = 0; i <= n; i++) px(g, c, Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), w || 1, w || 1); }
+// contour sombre automatique autour d'une image
+function outline(c, col) {
+  const g = c.getContext('2d'), w = c.width, h = c.height, id = g.getImageData(0, 0, w, h), d = id.data, a = i => d[i * 4 + 3] > 200;
+  const out = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (a(i)) continue; if ((x > 0 && a(i - 1)) || (x < w - 1 && a(i + 1)) || (y > 0 && a(i - w)) || (y < h - 1 && a(i + w))) out.push(i); }
+  for (const i of out) { d[i * 4] = col[0]; d[i * 4 + 1] = col[1]; d[i * 4 + 2] = col[2]; d[i * 4 + 3] = 255; }
+  g.putImageData(id, 0, 0); return c;
 }
+const PIMG = {};
+/* ---------- grands éléments (dessinés comme des objets, triés en profondeur) ---------- */
+function tentImg(v) {
+  const key = 'tent' + v; if (PIMG[key]) return PIMG[key];
+  const W = 80, H = 62, c = cnv(W, H), g = c.getContext('2d');
+  const P = v ? ['#a8a878', '#8c8c62', '#74744e', '#5e5e3e', '#46462e'] : ['#9cb660', '#82a04c', '#6c8a3e', '#566e30', '#3e5222'];
+  px(g, 'rgba(0,0,0,.28)', 12, H - 11, W - 12, 10);
+  for (let y = 3; y <= 34; y++) { const t = (y - 3) / 31, x0 = Math.round(13 - 10 * t), x1 = Math.round(W - 13 + 10 * t); px(g, t < 0.3 ? P[0] : t < 0.7 ? P[1] : P[2], x0, y, x1 - x0, 1); }
+  px(g, '#c6d48a', 13, 3, W - 26, 2);
+  for (let k = 1; k < 5; k++) { const xt = 13 + k * (W - 26) / 5, xb = 3 + k * (W - 6) / 5; pline(g, P[3], xt, 5, xb, 34); }
+  px(g, P[4], 3, 34, W - 6, 2);
+  px(g, P[2], 5, 36, W - 10, 20); px(g, P[3], 5, 50, W - 10, 6);
+  for (let x = 14; x < W - 8; x += 12) px(g, P[3], x, 36, 1, 20);
+  for (let r = 0; r < 20; r++) { const w = 4 + Math.round(r * 1.1); px(g, '#1c2014', W / 2 - w / 2, 36 + r, w, 1); px(g, P[0], W / 2 - w / 2 - 3, 36 + r, 3, 1); px(g, P[0], W / 2 + w / 2, 36 + r, 3, 1); }
+  pline(g, '#d8cc9a', 4, 35, 0, H - 8); pline(g, '#d8cc9a', W - 4, 35, W - 1, H - 8);
+  px(g, '#6a5030', 0, H - 9, 2, 3); px(g, '#6a5030', W - 2, H - 9, 2, 3);
+  outline(c, [30, 36, 20]); PIMG[key] = c; return c;
+}
+function jeepImg() {
+  if (PIMG.jeep) return PIMG.jeep;
+  const W = 74, H = 42, c = cnv(W, H), g = c.getContext('2d');
+  px(g, 'rgba(0,0,0,.3)', 6, H - 9, W - 4, 8);
+  const wheel = x => { px(g, '#141414', x, 27, 14, 13); px(g, '#2a2a2a', x + 2, 29, 10, 9); px(g, '#7a7a72', x + 5, 32, 4, 3); };
+  wheel(9); wheel(50);
+  px(g, '#3e5028', 2, 20, W - 4, 12); px(g, '#33421f', 2, 29, W - 4, 3);
+  px(g, '#2c3a1a', 7, 20, 18, 4); px(g, '#2c3a1a', 48, 20, 18, 4);
+  px(g, '#5e7a3a', 2, 9, W - 4, 12); px(g, '#7a9650', 2, 9, W - 4, 2);
+  px(g, '#55703a', 48, 11, W - 51, 9); for (let x = 52; x < W - 4; x += 3) px(g, '#46602e', x, 12, 1, 7);
+  px(g, '#2a3220', 43, 0, 5, 21); px(g, '#9cc0c4', 44, 1, 3, 18); px(g, '#e0f0f2', 44, 2, 1, 6);
+  px(g, '#3a3020', 14, 11, 26, 9); px(g, '#4e4028', 18, 4, 5, 15); px(g, '#4e4028', 31, 4, 5, 15); px(g, '#62523a', 18, 4, 5, 2); px(g, '#62523a', 31, 4, 5, 2);
+  px(g, '#141414', 0, 10, 6, 16); px(g, '#2a2a2a', 1, 12, 4, 12);
+  px(g, '#ffe58a', W - 4, 22, 3, 4); px(g, '#c8241c', 2, 22, 2, 3); px(g, '#3a3a3a', W - 3, 28, 3, 4);
+  px(g, '#e8e2d0', 26, 24, 5, 1); px(g, '#e8e2d0', 28, 22, 1, 5);
+  outline(c, [20, 24, 14]); PIMG.jeep = c; return c;
+}
+function towerImg() {
+  if (PIMG.tower) return PIMG.tower;
+  const W = 48, H = 104, c = cnv(W, H), g = c.getContext('2d');
+  px(g, 'rgba(0,0,0,.28)', 8, H - 10, W - 4, 9);
+  px(g, '#4e341a', 11, 46, 3, 44); px(g, '#4e341a', 34, 46, 3, 44);
+  pline(g, '#5e3f20', 8, 52, 39, 96, 2); pline(g, '#5e3f20', 39, 52, 8, 96, 2);
+  px(g, '#7a5530', 5, 46, 4, 56); px(g, '#7a5530', 39, 46, 4, 56); px(g, '#9a7040', 5, 46, 1, 56); px(g, '#9a7040', 39, 46, 1, 56);
+  px(g, '#6e4c2a', 20, 46, 2, 56); px(g, '#6e4c2a', 27, 46, 2, 56); for (let y = 50; y < 100; y += 6) px(g, '#8a6438', 20, y, 9, 2);
+  px(g, '#7a5530', 1, 38, W - 2, 9); for (let y = 39; y < 46; y += 2) px(g, '#5e3f20', 1, y, W - 2, 1); px(g, '#4a3018', 1, 45, W - 2, 2);
+  px(g, '#bba875', 3, 32, W - 6, 6); for (let x = 3; x < W - 3; x += 7) px(g, '#8c7c52', x, 32, 1, 6); px(g, '#d2c290', 3, 32, W - 6, 1);
+  for (const x of [2, 23, 44]) px(g, '#6e4c2a', x, 18, 2, 20);
+  for (let y = 5; y <= 20; y++) { const t = (y - 5) / 15, x0 = Math.round(9 - 9 * t), x1 = Math.round(W - 9 + 9 * t); px(g, t < 0.4 ? '#9a9a8c' : '#80807a', x0, y, x1 - x0, 1); }
+  for (let x = 4; x < W - 2; x += 4) pline(g, '#6a6a62', Math.round(9 + (x - 4) * (W - 18) / (W - 6)), 6, x, 20);
+  px(g, '#4a4a44', 0, 20, W, 2);
+  px(g, '#2a2a2e', 30, 28, 10, 2); px(g, '#2a2a2e', 36, 26, 2, 4);
+  outline(c, [26, 18, 10]); PIMG.tower = c; return c;
+}
+function propTent(g, x, y, R) { const img = tentImg(R() < 0.3 ? 1 : 0); OBJ.push({ img, x, y: y + 14 }); solid(x - 36, y + 14 - 24, 72, 23); }
+function propJeep(g, x, y, R) { OBJ.push({ img: jeepImg(), x, y: y + 12, flip: R() < 0.5 }); solid(x - 35, y + 12 - 20, 70, 19); }
+function propTower(g, x, y) { OBJ.push({ img: towerImg(), x, y: y + 20 }); solid(x - 21, y + 20 - 14, 42, 13); }
+/* ---------- petits éléments (peints au sol, franchissables en sautant) ---------- */
 function crate(g, x, y) {
-  solid(x, y + 2, 12, 10, 1);
-  px(g, 'rgba(0,0,0,.25)', x + 2, y + 2, 12, 12);
-  px(g, '#5a3a18', x, y, 12, 12); px(g, '#a0703a', x + 1, y + 1, 10, 10); px(g, '#c08a4c', x + 1, y + 1, 10, 1);
-  px(g, '#7d5428', x + 1, y + 4, 10, 1); px(g, '#7d5428', x + 1, y + 8, 10, 1);
-  px(g, '#5a3a18', x + 5, y + 5, 2, 2);
+  solid(x, y + 6, 16, 12, 1);
+  px(g, 'rgba(0,0,0,.25)', x + 3, y + 6, 16, 14);
+  px(g, '#4a2e12', x, y, 16, 18); px(g, '#c8925a', x + 1, y + 1, 14, 5); px(g, '#e0aa6c', x + 1, y + 1, 14, 1);
+  px(g, '#a0703a', x + 1, y + 6, 14, 11); px(g, '#7d5428', x + 1, y + 10, 14, 1); px(g, '#7d5428', x + 1, y + 14, 14, 1);
+  pline(g, '#6a4420', x + 2, y + 7, x + 13, y + 16);
+  px(g, '#2a2a2a', x + 6, y + 2, 4, 2);
 }
-function propCrates(g, x, y, R) { const n = 1 + (R() * 3 | 0); crate(g, x - 6, y - 6); if (n > 1) crate(g, x + 7, y - 4); if (n > 2) crate(g, x, y + 7); }
+function propCrates(g, x, y, R) { const n = 1 + (R() * 3 | 0); crate(g, x - 9, y - 10); if (n > 1) crate(g, x + 8, y - 7); if (n > 2) crate(g, x - 1, y + 6); }
 function barrel(g, x, y, c) {
-  solid(x, y + 3, 9, 8, 1);
-  px(g, 'rgba(0,0,0,.25)', x + 2, y + 2, 9, 11);
-  px(g, '#1b1410', x, y, 9, 11); px(g, c[0], x + 1, y + 1, 7, 9); px(g, c[1], x + 1, y + 1, 7, 3);
-  px(g, '#1b1410', x + 1, y + 5, 7, 1); px(g, '#1b1410', x + 1, y + 8, 7, 1); px(g, '#ddd', x + 2, y + 2, 1, 1);
+  solid(x, y + 7, 11, 9, 1);
+  px(g, 'rgba(0,0,0,.25)', x + 3, y + 7, 11, 11);
+  px(g, '#140e0a', x, y, 11, 17); px(g, c[0], x + 1, y + 3, 9, 13); px(g, c[1], x + 1, y + 1, 9, 3); px(g, c[2], x + 2, y + 1, 7, 1);
+  px(g, '#140e0a', x + 1, y + 7, 9, 1); px(g, '#140e0a', x + 1, y + 11, 9, 1); px(g, c[1], x + 7, y + 4, 2, 10); px(g, '#222', x + 3, y + 1, 2, 1);
 }
 function propBarrels(g, x, y, R) {
-  const C = [['#4a5d3a', '#62784c'], ['#8a3524', '#a8483a'], ['#3d4f6b', '#56698a']];
-  const n = 1 + (R() * 3 | 0); for (let i = 0; i < n; i++) barrel(g, x - 10 + i * 10, y - 6 + (i % 2) * 4, pick2(C, R));
+  const C = [['#4a5d3a', '#62784c', '#7e9466'], ['#8a3524', '#a8483a', '#c4604e'], ['#3d4f6b', '#56698a', '#7286a6'], ['#2e2e30', '#4a4a4e', '#66666c']];
+  const n = 1 + (R() * 4 | 0); for (let i = 0; i < n; i++) barrel(g, x - 16 + i * 11, y - 8 + (i % 2) * 5, pick2(C, R));
 }
 function bag(g, x, y, v) {
-  const w = v ? 4 : 7, h = v ? 7 : 4;
-  px(g, '#6d5f3c', x, y, w, h); px(g, '#bba875', x + 1, y + 1, w - 2, h - 2); px(g, '#d2c290', x + 1, y + 1, w - 2, 1);
+  const w = v ? 5 : 9, h = v ? 9 : 5;
+  px(g, '#6d5f3c', x, y, w, h); px(g, '#bba875', x + 1, y + 1, w - 2, h - 2); px(g, '#d6c696', x + 1, y + 1, w - 2, 1);
 }
 function propSandbags(g, x, y, R) {
-  solid(x - 18, y - 1, 35, 7, 1);
-  px(g, 'rgba(0,0,0,.2)', x - 18, y - 6, 38, 14);
-  for (let i = 0; i < 5; i++) bag(g, x - 18 + i * 7, y + 2);
-  for (let i = 0; i < 4; i++) bag(g, x - 15 + i * 7, y - 2);
-  if (R() < 0.6) { solid(x - 22, y - 8, 4, 15, 1); solid(x + 18, y - 8, 4, 15, 1); for (let i = 0; i < 3; i++) { bag(g, x - 22, y - 10 + i * 6, true); bag(g, x + 18, y - 10 + i * 6, true); } }
-  if (R() < 0.5) { px(g, '#2a2a2a', x - 1, y - 9, 2, 6); px(g, '#2a2a2a', x - 4, y - 4, 8, 2); }
-}
-function propJeep(g, x, y) {
-  const L = x - 15, T = y - 8;
-  solid(L, T + 2, 30, 14);
-  px(g, 'rgba(0,0,0,.28)', L + 2, T + 3, 31, 17);
-  px(g, '#1a1a1a', L + 3, T - 1, 6, 3); px(g, '#1a1a1a', L + 21, T - 1, 6, 3); px(g, '#1a1a1a', L + 3, T + 14, 6, 3); px(g, '#1a1a1a', L + 21, T + 14, 6, 3);
-  px(g, '#1b1410', L, T, 30, 16); px(g, '#56693a', L + 1, T + 1, 28, 14); px(g, '#6a7f48', L + 1, T + 1, 28, 2);
-  px(g, '#3d4b28', L + 2, T + 4, 12, 8); px(g, '#2e2a20', L + 4, T + 5, 3, 3); px(g, '#2e2a20', L + 9, T + 5, 3, 3);
-  px(g, '#9cc0c4', L + 16, T + 2, 2, 12); px(g, '#d8e8ea', L + 16, T + 3, 1, 3);
-  px(g, '#e8e2d0', L + 22, T + 6, 3, 1); px(g, '#e8e2d0', L + 23, T + 5, 1, 3); px(g, '#e8e2d0', L + 21, T + 7, 1, 1); px(g, '#e8e2d0', L + 25, T + 7, 1, 1);
-  px(g, '#ffe58a', L + 29, T + 2, 1, 2); px(g, '#ffe58a', L + 29, T + 12, 1, 2);
+  solid(x - 27, y - 3, 54, 9, 1);
+  px(g, 'rgba(0,0,0,.2)', x - 26, y - 2, 56, 12);
+  for (let i = 0; i < 6; i++) bag(g, x - 27 + i * 9, y + 1);
+  for (let i = 0; i < 5; i++) bag(g, x - 23 + i * 9, y - 3);
+  for (let i = 0; i < 4; i++) bag(g, x - 19 + i * 9, y - 7);
+  if (R() < 0.6) { solid(x - 32, y - 14, 6, 21, 1); solid(x + 27, y - 14, 6, 21, 1); for (let i = 0; i < 3; i++) { bag(g, x - 32, y - 16 + i * 8, true); bag(g, x + 27, y - 16 + i * 8, true); } }
+  if (R() < 0.5) { px(g, '#2a2a2a', x - 1, y - 16, 3, 9); px(g, '#2a2a2a', x - 6, y - 9, 12, 3); px(g, '#555', x - 1, y - 16, 1, 9); }
 }
 function propHeli(g, x, y) {
-  for (let yy = -23; yy <= 23; yy++) for (let xx = -23; xx <= 23; xx++) {
+  const R0 = 40;
+  for (let yy = -R0; yy <= R0; yy++) for (let xx = -R0; xx <= R0; xx++) {
     const d = Math.hypot(xx, yy);
-    if (d <= 23) px(g, d > 22 ? '#3d3a33' : d > 19 && d <= 20 ? '#e8c547' : '#5d5a50', x + xx, y + yy);
+    if (d <= R0) px(g, d > R0 - 1.5 ? '#3d3a33' : d > R0 - 6 && d <= R0 - 4 ? '#e8c547' : '#5d5a50', x + xx, y + yy);
   }
-  px(g, '#e8e2d0', x - 6, y - 7, 3, 14); px(g, '#e8e2d0', x + 3, y - 7, 3, 14); px(g, '#e8e2d0', x - 3, y - 1, 6, 3);
+  px(g, '#e8e2d0', x - 11, y - 13, 5, 26); px(g, '#e8e2d0', x + 6, y - 13, 5, 26); px(g, '#e8e2d0', x - 6, y - 2, 12, 5);
 }
 function propFence(g, x, y) {
-  solid(x - 24, y - 1, 50, 5);
-  for (let i = -24; i <= 24; i += 8) { px(g, 'rgba(0,0,0,.25)', x + i + 1, y + 1, 2, 6); px(g, '#5e3d1a', x + i, y - 2, 2, 7); }
-  for (let i = -24; i < 26; i++) { px(g, '#9a9a9a', x + i, y + (i % 4 === 0 ? -1 : 0)); px(g, '#8a8a8a', x + i, y + 3 + (i % 4 === 2 ? 1 : 0)); }
-}
-function propTower(g, x, y) {
-  const L = x - 11, T = y - 11;
-  solid(L, T + 3, 22, 19);
-  px(g, 'rgba(0,0,0,.3)', L + 4, T + 5, 22, 22);
-  px(g, '#3e2a14', L, T, 22, 22); px(g, '#7a5530', L + 1, T + 1, 20, 20);
-  for (let k = 3; k < 21; k += 3) px(g, '#5e3f20', L + 1, T + k, 20, 1);
-  px(g, '#6e4c2a', L + 1, T + 10, 20, 2); px(g, '#6e4c2a', L + 10, T + 1, 2, 20);
-  px(g, '#a37a48', L + 1, T + 1, 20, 1);
+  solid(x - 32, y - 1, 64, 6);
+  for (let i = -32; i <= 32; i += 10) { px(g, 'rgba(0,0,0,.25)', x + i + 2, y + 2, 2, 8); px(g, '#5e3d1a', x + i, y - 6, 2, 12); px(g, '#7a5530', x + i, y - 6, 1, 12); }
+  for (let i = -32; i < 34; i++) { px(g, '#a0a0a0', x + i, y - 3 + (i % 4 === 0 ? -1 : 0)); px(g, '#8a8a8a', x + i, y + 2 + (i % 4 === 2 ? 1 : 0)); if (i % 4 === 0) { px(g, '#c8c8c8', x + i, y - 5); px(g, '#c8c8c8', x + i + 1, y); } }
 }
 function propFire(g, x, y) {
-  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; px(g, '#777', x + Math.round(Math.cos(a) * 6) - 1, y + Math.round(Math.sin(a) * 5) - 1, 2, 2); }
-  px(g, '#5a3a1a', x - 4, y - 1, 8, 2); px(g, '#5a3a1a', x - 1, y - 4, 2, 8);
-  px(g, '#e0581e', x - 2, y - 2, 4, 3); px(g, '#ffb02a', x - 1, y - 2, 2, 2); px(g, '#fff0a0', x, y - 1);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; px(g, '#7a7a74', x + Math.round(Math.cos(a) * 9) - 1, y + Math.round(Math.sin(a) * 7) - 1, 3, 2); }
+  px(g, '#5a3a1a', x - 6, y - 1, 12, 3); px(g, '#5a3a1a', x - 1, y - 6, 3, 12);
+  px(g, '#e0581e', x - 3, y - 4, 7, 5); px(g, '#ffb02a', x - 2, y - 4, 4, 3); px(g, '#fff0a0', x, y - 3, 1, 2);
 }
 function propAmmo(g, x, y, R) {
-  const n = 2 + (R() * 3 | 0);
-  for (let i = 0; i < n; i++) { const ax = x - 9 + (i % 3) * 7, ay = y - 4 + (i / 3 | 0) * 6; px(g, '#1b1410', ax, ay, 6, 5); px(g, '#5f6f3c', ax + 1, ay + 1, 4, 3); px(g, '#e0c040', ax + 2, ay + 2, 2, 1); }
+  const n = 2 + (R() * 4 | 0);
+  for (let i = 0; i < n; i++) { const ax = x - 14 + (i % 3) * 10, ay = y - 6 + (i / 3 | 0) * 8; px(g, '#140e0a', ax, ay, 9, 7); px(g, '#5f6f3c', ax + 1, ay + 1, 7, 5); px(g, '#7a8c4e', ax + 1, ay + 1, 7, 1); px(g, '#e0c040', ax + 3, ay + 3, 3, 1); }
 }
 function propPuddle(g, x, y) {
-  for (let yy = -4; yy <= 4; yy++) for (let xx = -9; xx <= 9; xx++) if ((xx * xx) / 81 + (yy * yy) / 16 <= 1) px(g, '#55666a', x + xx, y + yy);
-  px(g, '#8aa0a4', x - 4, y - 2, 4, 1);
+  for (let yy = -6; yy <= 6; yy++) for (let xx = -14; xx <= 14; xx++) if ((xx * xx) / 196 + (yy * yy) / 36 <= 1) px(g, '#55666a', x + xx, y + yy);
+  px(g, '#8aa0a4', x - 6, y - 3, 6, 1);
 }
-const PROPS = [[propTent, 3], [propCrates, 4], [propBarrels, 3], [propSandbags, 3], [propJeep, 1.4], [propFence, 2], [propTower, 1.2], [propFire, 1], [propAmmo, 2], [propPuddle, 1]];
+const PROPS = [[propTent, 2.6], [propCrates, 4], [propBarrels, 3], [propSandbags, 3], [propJeep, 1.6], [propFence, 2], [propTower, 1.3], [propFire, 1], [propAmmo, 2], [propPuddle, 1]];
 const PROP_TOT = PROPS.reduce((s, p) => s + p[1], 0);
 function genChunk(i, j) {
-  const c = document.createElement('canvas'); c.width = c.height = CHK;
-  const g = c.getContext('2d'), R = rng(hash(i, j) ^ 0x9e3779b9);
+  const c = cnv(CHK, CHK), g = c.getContext('2d'), R = rng(hash(i, j) ^ 0x9e3779b9);
   px(g, '#8a7248', 0, 0, CHK, CHK);
-  for (let k = 0; k < 300; k++) px(g, pick2(['#9c8256', '#77603a', '#ab9466', '#80683e', '#94744a'], R), R() * CHK, R() * CHK, R() < 0.2 ? 2 : 1, 1);
-  const blobs = R() * 3 | 0;
+  for (let k = 0; k < 680; k++) px(g, pick2(['#9c8256', '#77603a', '#ab9466', '#80683e', '#94744a'], R), R() * CHK, R() * CHK, R() < 0.2 ? 2 : 1, 1);
+  const blobs = R() * 4 | 0;
   for (let b = 0; b < blobs; b++) {
-    const cx = R() * CHK, cy = R() * CHK, rx = 8 + R() * 16, ry = 6 + R() * 10;
+    const cx = R() * CHK, cy = R() * CHK, rx = 12 + R() * 24, ry = 8 + R() * 14;
     for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) { const d = (x * x) / (rx * rx) + (y * y) / (ry * ry); if (d < 1 - R() * 0.25) px(g, d > 0.7 ? '#6e8a36' : (R() < 0.15 ? '#86a646' : '#5f7e30'), cx + x, cy + y); }
   }
-  for (let k = 0; k < 14; k++) { const x = R() * CHK | 0, y = R() * CHK | 0; px(g, '#4e6e26', x, y); px(g, '#7a9c3a', x - 1, y - 1); px(g, '#7a9c3a', x + 1, y - 1); px(g, '#94b84a', x, y - 2); }
-  for (let k = 0; k < 5; k++) { const x = R() * CHK | 0, y = R() * CHK | 0; px(g, pick2(['#e8c840', '#e07a3a', '#f0f0d0'], R), x, y); px(g, '#4e6e26', x, y + 1); }
+  for (let k = 0; k < 30; k++) { const x = R() * CHK | 0, y = R() * CHK | 0; px(g, '#4e6e26', x, y); px(g, '#7a9c3a', x - 1, y - 1); px(g, '#7a9c3a', x + 1, y - 1); px(g, '#94b84a', x, y - 2); }
+  for (let k = 0; k < 10; k++) { const x = R() * CHK | 0, y = R() * CHK | 0; px(g, pick2(['#e8c840', '#e07a3a', '#f0f0d0'], R), x, y); px(g, '#4e6e26', x, y + 1); }
   const H = roadH(j), V = roadV(i);
-  if (H) { px(g, '#6a5b3d', 0, 52, CHK, 24); px(g, '#615338', 0, 52, CHK, 1); px(g, '#615338', 0, 75, CHK, 1); for (let x = 0; x < CHK; x += 3) { px(g, '#574a31', x, 58, 2, 2); px(g, '#574a31', x + 1, 68, 2, 2); } }
-  if (V) { px(g, '#6a5b3d', 52, 0, 24, CHK); px(g, '#615338', 52, 0, 1, CHK); px(g, '#615338', 75, 0, 1, CHK); for (let y = 0; y < CHK; y += 3) { px(g, '#574a31', 58, y, 2, 2); px(g, '#574a31', 68, y + 1, 2, 2); } }
-  c.sol = [];
-  if (i === 0 && j === 0) { propHeli(g, 64, 64); return c; }
-  SOL = c.sol;
-  const slots = [[30, 30], [98, 30], [30, 98], [98, 98]];
-  if (!H && !V) slots.push([64, 64]);
+  const road = (horiz) => {
+    const a = ROAD0, w = ROADW;
+    if (horiz) { px(g, '#6a5b3d', 0, a, CHK, w); px(g, '#5e5036', 0, a, CHK, 2); px(g, '#5e5036', 0, a + w - 2, CHK, 2); for (let x = 0; x < CHK; x += 3) { px(g, '#574a31', x, a + 10, 2, 3); px(g, '#574a31', x + 1, a + w - 13, 2, 3); } }
+    else { px(g, '#6a5b3d', a, 0, w, CHK); px(g, '#5e5036', a, 0, 2, CHK); px(g, '#5e5036', a + w - 2, 0, 2, CHK); for (let y = 0; y < CHK; y += 3) { px(g, '#574a31', a + 10, y, 3, 2); px(g, '#574a31', a + w - 13, y + 1, 3, 2); } }
+  };
+  if (H) road(true); if (V) road(false);
+  c.sol = []; c.objs = [];
+  if (i === 0 && j === 0) { propHeli(g, CHK / 2, CHK / 2); return c; }
+  SOL = c.sol; OBJ = c.objs;
+  const slots = [[42, 42], [150, 42], [42, 150], [150, 150]];
+  if (!H && !V) slots.push([96, 96]);
   for (const [sx, sy] of slots) {
-    if (R() > 0.42) continue;
+    if (R() > 0.5) continue;
     let r = R() * PROP_TOT, f = PROPS[0][0];
     for (const [fn, w] of PROPS) { r -= w; if (r <= 0) { f = fn; break; } }
-    f(g, sx + (R() * 12 - 6 | 0), sy + (R() * 12 - 6 | 0), R);
+    f(g, sx + (R() * 10 - 5 | 0), sy + (R() * 10 - 5 | 0), R);
   }
-  SOL = null;
+  SOL = null; OBJ = null;
   return c;
 }
 function getChunk(i, j) {
   const k = i * 100003 + j; let c = chunks.get(k);
-  if (!c) { c = genChunk(i, j); chunks.set(k, c); if (chunks.size > 160) chunks.delete(chunks.keys().next().value); }
+  if (!c) { c = genChunk(i, j); chunks.set(k, c); if (chunks.size > 120) chunks.delete(chunks.keys().next().value); }
   return c;
 }
 
 function feetHit(x, y, r) {
   const rr = r * 0.7 / WU, X = x / WU, Y = (y + r * 1.2) / WU;
   let res = 0;
-  const i0 = Math.floor((X - rr) / CHK), i1 = Math.floor((X + rr) / CHK), j0 = Math.floor((Y - rr) / CHK), j1 = Math.floor((Y + rr) / CHK);
+  const M = rr + 44, i0 = Math.floor((X - M) / CHK), i1 = Math.floor((X + M) / CHK), j0 = Math.floor((Y - M) / CHK), j1 = Math.floor((Y + M) / CHK);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const q of getChunk(i, j).sol) {
     const rx = i * CHK + q[0], ry = j * CHK + q[1];
     const nx = clamp(X, rx, rx + q[2]), ny = clamp(Y, ry, ry + q[3]);
@@ -862,7 +904,7 @@ function collide(ent, r) {
   const rr = r * 0.7 / WU, off = r * 1.2;
   let hit = null, tall = false;
   let X = ent.x / WU, Y = (ent.y + off) / WU;
-  const i0 = Math.floor((X - rr) / CHK), i1 = Math.floor((X + rr) / CHK), j0 = Math.floor((Y - rr) / CHK), j1 = Math.floor((Y + rr) / CHK);
+  const M = rr + 44, i0 = Math.floor((X - M) / CHK), i1 = Math.floor((X + M) / CHK), j0 = Math.floor((Y - M) / CHK), j1 = Math.floor((Y + M) / CHK);
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
     const sol = getChunk(i, j).sol;
     for (let n = 0; n < sol.length; n++) {
@@ -1592,12 +1634,27 @@ function render() {
     bx.beginPath(); bx.ellipse(cx + 0.5, cy + 0.5, r, Math.round(r * 0.7), 0, 0, 6.283); bx.stroke();
     bx.fillStyle = bx.strokeStyle; bx.fillRect(cx - 4, cy, 9, 1); bx.fillRect(cx, cy - 3, 1, 7);
   }
-  const actors = [];
+  const actors = [], keyOf = a => a.key !== undefined ? a.key : a.y + (a.r || 13) * 1.2;
   for (const e of enemies) if (vis(e.x, e.y, 40) && !e.heli) actors.push(e);
   actors.push(P);
-  actors.sort((a, b) => a.y - b.y);
+  for (let i = i0 - 1; i <= i1 + 1; i++) for (let j = j0; j <= j1 + 1; j++) for (const o of getChunk(i, j).objs) {
+    const gx = i * CHK + o.x, gy = j * CHK + o.y;
+    if (gx + o.img.width / 2 < camBX || gx - o.img.width / 2 > camBX + BW || gy < camBY || gy - o.img.height > camBY + BH) continue;
+    actors.push({ obj: o, gx, gy, key: gy * WU });
+  }
+  actors.sort((a, b) => keyOf(a) - keyOf(b));
+  const pKey = keyOf(P);
   for (const a of actors) {
     if (a === P) { drawHero(); continue; }
+    if (a.obj) {
+      const img = a.obj.img, w = img.width, h = img.height, dx = a.gx - camBX - (w >> 1), dy = a.gy - camBY - h + 1;
+      const px0 = tb(P.x), py0 = tbY(P.y), behind = pKey < a.key && px0 > dx + 2 && px0 < dx + w - 2 && py0 > dy && py0 < dy + h;
+      if (behind) bx.globalAlpha = 0.55;
+      if (a.obj.flip) { bx.save(); bx.translate(dx + w, dy); bx.scale(-1, 1); bx.drawImage(img, 0, 0); bx.restore(); }
+      else bx.drawImage(img, dx, dy);
+      bx.globalAlpha = 1;
+      continue;
+    }
     if (a.type === 'mini' && a.car) {
       const img = SPR.car[0].n;
       drawShadow(a.x, a.y + 26, 66);
@@ -1934,7 +1991,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-if (location.hash === '#debug') window.OMA = { get P() { return P; }, get W() { return W; }, get enemies() { return enemies; }, get MUS() { return MUS; }, SPR, chunk: getChunk,
+if (location.hash === '#debug') window.OMA = { get P() { return P; }, get W() { return W; }, get enemies() { return enemies; }, get MUS() { return MUS; }, SPR, chunk: getChunk, CHK,
   setT: t => { T = t; nextMini = Math.max(nextMini, t); }, xp: v => addXp(v), give: (k, l) => { W[k] = l; }, hitBoss: n => { const e = enemies.find(e => e.type === 'boss'); if (e) { e.crash = 0; hurt(e, n / P.dmg); } }, say: () => { quote = { text: "Je reviendrai pour toi, Bennett !", t: 2.6 }; const m = enemies.find(e => e.type === 'mini'); if (m) equote = { text: MINI_QUOTES[0], t: 3, ent: m }; } };
 })();
 </script>
