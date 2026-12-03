@@ -109,7 +109,7 @@ h1 .w{display:inline-block}
 <div id="pad">
   <div class="zone l" id="zL">◀</div><div class="zone r" id="zR">▶</div>
   <div class="hint" id="padHint">APPUIE A GAUCHE OU A DROITE POUR TOURNER</div>
-  <div class="grp col"><button id="tDrift" class="small" aria-label="Dérapage">DRIFT</button><button id="tBrake" class="small" aria-label="Frein et marche arrière">FREIN</button></div>
+  <div class="grp col"><button id="tDrift" class="small" aria-label="Dérapage">DRIFT</button><button id="tBrake" class="small" aria-label="Frein et marche arrière">FREIN<br><span style="font-size:.8em;color:#ffd040">RECUL</span></button></div>
   <div class="grp wpn"><button id="tCycle" class="small" aria-label="Changer d'arme">⇄</button><button id="tSpecial" class="small" aria-label="Coup spécial">SPÉ</button><button id="tRocket" class="small" aria-label="Utiliser l'arme">ARME</button><button id="tFire" aria-label="Tirer">FEU</button></div>
 </div>
 
@@ -121,7 +121,7 @@ h1 .w{display:inline-block}
   <div class="after">
     <div class="tag">Pas de règles. Pas de pitié. Pas de prisonniers.</div>
     <div><button class="btn" id="bStart">ENTRER DANS LE VIDEOCLUB</button></div>
-    <p class="ctrl"><b>↑ / Z</b> accélérer · <b>↓ / S</b> freiner · <b>← → / Q D</b> tourner · <b>ESPACE</b> déraper · <b>K / Ctrl / clic</b> mitrailleuse · <b>E</b> arme · <b>TAB / C</b> changer d'arme · <b>R</b> coup spécial<br>Roule sur les caisses colorées pour ramasser des armes. Dernier debout gagne.<br>Sur mobile : accélération automatique, boutons à l'écran.</p>
+    <p class="ctrl"><b>↑ / Z</b> accélérer · <b>↓ / S</b> freiner et reculer · <b>← → / Q D</b> tourner · <b>ESPACE</b> déraper · <b>K / Ctrl / clic</b> mitrailleuse · <b>E</b> arme · <b>TAB / C</b> changer d'arme · <b>R</b> coup spécial<br>Roule sur les caisses colorées pour ramasser des armes. Dernier debout gagne.<br>Sur mobile : accélération automatique, appuie à gauche ou à droite de l'écran pour tourner, FREIN maintenu pour reculer.</p>
     <div class="best" id="bestTitle"></div>
   </div>
 </div>
@@ -1561,8 +1561,15 @@ let mouseFire = false;
 const VMAX = 44, ACC = 23, GRIP = 10.5, DGRIP = 2.6, STEER = 2.2;
 function playerInput() {
   const l = keys.ArrowLeft || keys.KeyA || keys.KeyQ || touch.l, r = keys.ArrowRight || keys.KeyD || touch.r;
-  const up = keys.ArrowUp || keys.KeyW || keys.KeyZ || (COARSE && !touch.brake), dn = keys.ArrowDown || keys.KeyS || touch.brake;
-  return { steer: (l ? 1 : 0) - (r ? 1 : 0), gas: up ? 1 : 0, brake: dn ? 1 : 0, drift: keys.Space || keys.ShiftLeft || touch.drift, fire: keys.KeyK || keys.ControlLeft || keys.ControlRight || keys.KeyJ || touch.fire || mouseFire };
+  const up = keys.ArrowUp || keys.KeyW || keys.KeyZ || (COARSE && !touch.brake); let dn = keys.ArrowDown || keys.KeyS || touch.brake;
+  // mobile : si on reste planté contre un obstacle, la voiture recule toute seule un instant pour se dégager
+  const P = player;
+  if (COARSE && up && !dn) {
+    if (P.autoRev > 0) { P.autoRev -= 1 / 60; dn = true; }
+    else if (!P.air && Math.hypot(P.vx, P.vz) < 1.5) { P.stuckP = (P.stuckP || 0) + 1 / 60; if (P.stuckP > 0.6) { P.stuckP = 0; P.autoRev = 0.6; } }
+    else P.stuckP = 0;
+  } else { P.autoRev = 0; P.stuckP = 0; }
+  return { steer: (l ? 1 : 0) - (r ? 1 : 0), gas: up && !dn ? 1 : 0, brake: dn ? 1 : 0, drift: keys.Space || keys.ShiftLeft || touch.drift, fire: keys.KeyK || keys.ControlLeft || keys.ControlRight || keys.KeyJ || touch.fire || mouseFire };
 }
 function blockedAt(x, z, y) {
   if (Math.abs(x) > AR - 1.5 || z < -AR + 1.5) return true;
@@ -1637,7 +1644,7 @@ function drive(k, inp, dt) {
     const r = Math.max(0, vf) / vm, gear = r < 0.27 ? 1 : r < 0.52 ? 2 : r < 0.76 ? 3 : 4;
     if (k.isPlayer && gear > k.gear) sfx('shift'); k.gear = gear;
     if (inp.gas && !inp.brake) { if (vf < vm) vf += ACC * (k.boostT > 0 ? 1.8 : 1) * (1.35 - 0.9 * Math.min(1, r)) * dt; }
-    else if (inp.brake) { if (vf > 0.5) vf -= 40 * dt; else vf = Math.max(-14, vf - 20 * dt); }
+    else if (inp.brake) { if (vf > 0.5) vf -= 40 * dt; else vf = Math.max(-19, vf - 32 * dt); }
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), 6 * dt);
     if (vf > vm) vf -= (vf - vm) * 1.2 * dt;
     if (inp.drift && !k.drift && Math.abs(inp.steer) > 0.2 && vf > 12) { k.drift = true; k.driftDir = Math.sign(inp.steer); k.driftT = 0; vl += k.driftDir * 2.5; k.vy = 1.6; k.air = true; if (k.isPlayer) sfx('hop'); }
@@ -1864,7 +1871,7 @@ function drawHUD(rdt) {
   for (const c of CRATES) if (c.t <= 0) { hx.fillStyle = ITEMS[c.type].col; hx.fillRect(mx + mini.X(c.x), my + mini.Z(c.z), 1, 1); }
   // vitesse
   const sy = H - 8, kmh = Math.round(Math.max(0, P.fwd) * 3.6);
-  txt(kmh + ' KM/H', COARSE ? W / 2 : W - 6, sy, sm ? 14 : 18, P.boostT > 0 ? '#ff8a20' : '#fff', COARSE ? 'center' : 'right', 'Anton, Impact, sans-serif');
+  if (P.fwd < -0.8) txt('MARCHE ARRIERE', COARSE ? W / 2 : W - 6, sy, sm ? 5 : 6, '#ffd040', COARSE ? 'center' : 'right'); else txt(kmh + ' KM/H', COARSE ? W / 2 : W - 6, sy, sm ? 14 : 18, P.boostT > 0 ? '#ff8a20' : '#fff', COARSE ? 'center' : 'right', 'Anton, Impact, sans-serif');
   if (P.drift) { const c = P.driftT > 1.4 ? '#ff8a20' : P.driftT > 0.7 ? '#ffd040' : '#ffffff'; txt('DRIFT', W / 2, H - (COARSE ? 70 : 14), 8, c, 'center'); }
   // barres de vie au-dessus des ennemis
   for (const k of karts) { if (k === P || k.dead) continue; const d = Math.hypot(k.x - P.x, k.z - P.z); if (d > 90) continue; const v = V3(k.x, k.y + 3.4, k.z).project(camera); if (v.z >= 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
