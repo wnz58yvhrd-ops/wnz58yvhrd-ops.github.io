@@ -251,7 +251,7 @@ function duckMusic(depth, len) {
   if (!musGain) return;
   const t = AC.currentTime, g = musGain.gain;
   g.cancelScheduledValues(t); g.setValueAtTime(g.value, t);
-  g.linearRampToValueAtTime(0.5 * depth, t + 0.03); g.linearRampToValueAtTime(0.5, t + len);
+  g.linearRampToValueAtTime(MUSV * depth, t + 0.03); g.linearRampToValueAtTime(MUSV, t + len);
 }
 function boomSnd(big, far) {
   const t = AC.currentTime, k = big ? 1.25 : 1;
@@ -1721,7 +1721,7 @@ function destroy(k, why) {
   feed.unshift({ t: 5, txt: why ? k.name + ' ' + why : killer ? killer.name + ' > ' + k.name : k.name + ' A EXPLOSÉ', me: (killer && killer.isPlayer) || k.isPlayer }); feed.length = Math.min(feed.length, 4);
   if (killer && killer.isPlayer) { sfx2('killjingle'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: k.steamT > 0 ? 'VA TE DÉTENDRE !' : PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
     banner = { txt: why ? 'NOYÉ !' : 'TAKEDOWN !', t: 1.8, col: '#ffd040', big: true, y: 0.8, k: 0.7 }; takedowns++; }
-  if (k.isPlayer) { banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; sfx('lose'); }
+  if (k.isPlayer) { sndDeath(); banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; sfx('lose'); }
   const alive = karts.filter(o => !o.dead);
   if (!demo && (alive.length <= 1 || k.isPlayer) && endT < 0) { endT = 3.4; if (!k.isPlayer && alive[0] === player) { banner = { txt: 'DERNIER DEBOUT !', t: 3, col: '#ffd040' }; setTimeout(() => sfx('win'), 600); } }
 }
@@ -2182,6 +2182,24 @@ function engineUpdate() {
    son spatialisé (gauche/droite, distance, retard du son), mitrailleuse lourde,
    crissements de pneus, tôle froissée, roquettes qui sifflent en vol
    ===================================================================== */
+let MUSV = 0.42;   // volume de la musique : basse en combat pour laisser la place aux armes
+let muffle = null;
+function setupMix() {
+  // chaîne : bruitages -> étouffement (explosions proches) -> compresseur lent (laisse passer l'attaque) -> limiteur
+  //          musique -> son propre compresseur -> limiteur
+  const lim = AC.createDynamicsCompressor(); lim.threshold.value = -2; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12; lim.connect(AC.destination);
+  try { master.disconnect(); } catch (e) {} master.threshold.value = -12; master.ratio.value = 3; master.attack.value = 0.015; master.release.value = 0.2; master.connect(lim);
+  muffle = AC.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 20000; muffle.Q.value = 0.5;
+  try { sfxGain.disconnect(); } catch (e) {} sfxGain.gain.value = 1.2; sfxGain.connect(muffle).connect(master);
+  try { musGain.disconnect(); } catch (e) {} musGain.connect(lim);
+  SND.ring = lim;
+}
+function muffleHit(depth, len) {   // les oreilles qui bourdonnent après une grosse détonation
+  if (!muffle) return; const t = AC.currentTime, f = muffle.frequency;
+  f.cancelScheduledValues(t); f.setValueAtTime(Math.min(20000, f.value), t); f.exponentialRampToValueAtTime(depth, t + 0.04); f.setValueAtTime(depth, t + len * 0.35); f.exponentialRampToValueAtTime(20000, t + len);
+  const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = 3600 + Math.random() * 400; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + len * 1.2);
+  o.connect(g).connect(SND.ring); o.start(t); o.stop(t + len * 1.2 + 0.05);
+}
 const SND = { lastMG: 0, loops: [], skid: null, foeEng: null, whine: null, ready: false };
 // prise de son à un point du décor : volume selon la distance, panoramique selon la caméra, aigus étouffés au loin
 function spot(x, z, vol) {
@@ -2200,8 +2218,8 @@ let distBus = null;
 function gunBus() {
   if (distBus) return distBus;
   // saturation légère : la mitrailleuse « crache » au lieu de cliqueter
-  distBus = AC.createGain(); distBus.gain.value = 0.75; const ws = AC.createWaveShaper(), cv = new Float32Array(1024);
-  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 4) * 0.9; }
+  distBus = AC.createGain(); distBus.gain.value = 1; const ws = AC.createWaveShaper(), cv = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 6) * 0.95; }
   ws.curve = cv; distBus.connect(ws).connect(sfxGain); return distBus;
 }
 /* ---------- mitrailleuse lourde ---------- */
@@ -2210,10 +2228,14 @@ function sndMG(k) {
   const r = 0.92 + Math.random() * 0.16, mini = k.mini > 0;
   if (k.isPlayer) {
     const t = AC.currentTime, gb = gunBus(); SND.lastMG = performance.now();
-    nzf({ type: 'highpass', f0: 2200, dur: 0.022, vol: 0.42, t });                                            // claquement de la détonation
-    nzf({ type: 'bandpass', f0: 760 * r, f1: 240, q: 0.9, dur: mini ? 0.06 : 0.12, vol: mini ? 0.45 : 0.75, dest: gb, t });  // corps du coup
-    tn({ f0: 120 * r, f1: 38, dur: mini ? 0.06 : 0.11, vol: mini ? 0.45 : 0.75, dest: boomBus, t });         // coup dans la poitrine
-    if (!mini) nzf({ buf: brownBuf, f0: 900, f1: 140, dur: 0.38, vol: 0.22, rev: 0.4, t: t + 0.01 });        // écho sur l'île
+    const v = 0.85 + Math.random() * 0.3;                                                                        // chaque coup un peu différent
+    nzf({ type: 'highpass', f0: 2000, dur: 0.03, vol: 0.75 * v, t });                                            // claquement de la détonation
+    nzf({ type: 'bandpass', f0: 700 * r, f1: 200, q: 0.8, dur: mini ? 0.08 : 0.16, vol: (mini ? 0.7 : 1.1) * v, dest: gb, t });  // corps du coup, saturé
+    nzf({ type: 'lowpass', f0: 500, f1: 110, dur: mini ? 0.07 : 0.12, vol: 0.9 * v, dest: gb, t });              // souffle grave
+    tn({ f0: 150 * r, f1: 42, dur: mini ? 0.07 : 0.13, vol: mini ? 0.7 : 1, dest: boomBus, t });                 // coup dans la poitrine
+    tn({ f0: 62, f1: 34, dur: 0.16, vol: mini ? 0.4 : 0.7, t });                                                // sub
+    if (!mini) nzf({ buf: brownBuf, f0: 1100, f1: 140, dur: 0.5, vol: 0.4, rev: 0.6, t: t + 0.01 });          // écho sur l'île
+    duckMusic(0.45, 0.35);
     tn({ f0: 2600 * r, f1: 1900, dur: 0.014, vol: 0.05, type: 'square', t: t + 0.035 });                    // culasse
     if (Math.random() < 0.28) tn({ f0: 3600 + Math.random() * 1800, f1: 3000, dur: 0.06, vol: 0.035, type: 'triangle', t: t + 0.22 + Math.random() * 0.25 }); // douille qui tombe
   } else {
@@ -2221,8 +2243,8 @@ function sndMG(k) {
     const now = performance.now(); if (k._mgS && now - k._mgS < 70) return; k._mgS = now;
     const s = spot(k.x, k.z, 1.1), t = AC.currentTime + s.delay;
     nzf({ type: 'highpass', f0: 1800, dur: 0.02, vol: 0.3, dest: s.g, t });
-    nzf({ type: 'bandpass', f0: 620 * r, f1: 220, q: 0.9, dur: 0.1, vol: 0.7, dest: s.g, t, rev: 0.3 * Math.min(1, s.d / 40) });
-    tn({ f0: 100, f1: 40, dur: 0.08, vol: 0.5, dest: s.g, t });
+    nzf({ type: 'bandpass', f0: 620 * r, f1: 200, q: 0.8, dur: 0.14, vol: 1, dest: s.g, t, rev: 0.35 * Math.min(1, s.d / 40) });
+    tn({ f0: 120, f1: 40, dur: 0.11, vol: 0.9, dest: s.g, t });
   }
 }
 /* ---------- impacts de balles ---------- */
@@ -2232,7 +2254,7 @@ function sndBulletHit(k, own) {
   if (k.isPlayer) {            // on se fait allumer : la tôle sonne
     const now = performance.now(); if (now - (SND.hitT || 0) < 55) return; SND.hitT = now;
     tn({ f0: 1900 * r, f1: 1500 * r, dur: 0.12, vol: 0.09, type: 'triangle', t }); tn({ f0: 3100 * r, f1: 2600, dur: 0.07, vol: 0.05, type: 'triangle', t });
-    nzf({ type: 'bandpass', f0: 2600, q: 1.5, dur: 0.05, vol: 0.32, t }); tn({ f0: 160, f1: 70, dur: 0.06, vol: 0.25, t });
+    nzf({ type: 'bandpass', f0: 2600, q: 1.5, dur: 0.05, vol: 0.45, t }); tn({ f0: 170, f1: 60, dur: 0.1, vol: 0.6, dest: boomBus, t });
   } else if (own && own.isPlayer) {   // nos balles qui crépitent sur la carrosserie ennemie
     const now = performance.now(); if (now - (SND.tickT || 0) < 45) return; SND.tickT = now;
     const s = spot(k.x, k.z, 1.3);
@@ -2269,7 +2291,8 @@ function sndLand(k, v) {
 function sndRocketLaunch(k, heavy) {
   if (!hear(k.x, k.z, 130)) return;
   const s = spot(k.x, k.z, 1.5), t = AC.currentTime + s.delay;
-  tn({ f0: heavy ? 70 : 90, f1: 30, dur: heavy ? 0.5 : 0.25, vol: (heavy ? 1 : 0.7) * Math.min(1, s.att * 1.4), dest: boomBus, t }); // départ
+  tn({ f0: heavy ? 70 : 100, f1: 28, dur: heavy ? 0.6 : 0.35, vol: (heavy ? 1.2 : 1) * Math.min(1, s.att * 1.4), dest: boomBus, t }); // départ
+  nzf({ type: 'lowpass', f0: 3000, f1: 200, dur: 0.18, vol: 0.9, dest: s.d < 15 ? gunBus() : s.g, t });
   nzf({ type: 'highpass', f0: 1500, dur: 0.05, vol: 0.5, dest: s.g, t });                                                     // allumage
   nzf({ type: 'bandpass', f0: 350, f1: 2400, q: 1.1, dur: 0.55, vol: 0.55, dest: s.g, t, atk: 0.015, rev: 0.35 });             // souffle qui monte
   nzf({ buf: brownBuf, f0: 1200, f1: 300, dur: 0.6, vol: 0.4, dest: s.g, t });
@@ -2303,9 +2326,13 @@ function sndBoom(x, z, big) {
   if (!AC || muted) return;
   const s = spot(x, z, big ? 1.8 : 1.4), t = AC.currentTime + s.delay, k = big ? 1.3 : 1, near = clamp(1 - s.d / 140, 0, 1);
   const now = performance.now(); if (now - (SND.boomT || 0) < 70) return; SND.boomT = now;
-  tn({ f0: 110, f1: 24, dur: 1 * k, vol: 0.95 * Math.max(0.15, near), dest: boomBus, t });                          // basse qui fait trembler
-  nzf({ type: 'lowpass', f0: 8000, f1: 500, dur: 0.08, vol: 0.9, dest: s.g, t });                                     // craquement
-  nzf({ buf: brownBuf, f0: 1700, f1: 100, dur: 1.6 * k, vol: 1.1, dest: s.g, t, rev: 0.6 * (1.2 - near) });        // grondement
+  const nv = Math.max(0.12, near * near);
+  tn({ f0: 120, f1: 22, dur: 1.4 * k, vol: 1.3 * nv, dest: boomBus, t });                                           // basse qui fait trembler
+  tn({ f0: 55, f1: 18, dur: 2 * k, vol: 1 * nv, t });                                                                // sub profond
+  nzf({ type: 'lowpass', f0: 10000, f1: 500, dur: 0.12, vol: 1.3, dest: near > 0.6 ? gunBus() : s.g, t });          // craquement saturé
+  nzf({ buf: brownBuf, f0: 1800, f1: 90, dur: 2.2 * k, vol: 1.5, dest: s.g, t, rev: 0.7 * (1.3 - near) });        // grondement
+  if (near > 0.5) nzf({ buf: brownBuf, f0: 600, f1: 60, dur: 1.6 * k, vol: 1.2 * near, dest: boomBus, t });         // souffle dans le ventre
+  if (big && s.d < 22) muffleHit(700, 1.4);
   nzf({ type: 'bandpass', f0: 1000, f1: 180, q: 0.6, dur: 0.55 * k, vol: 0.5, dest: s.g, t });                        // souffle
   if (big) { tn({ f0: 70, f1: 22, dur: 1.2, vol: 0.7 * Math.max(0.15, near), dest: boomBus, t: t + 0.09 }); nzf({ buf: brownBuf, f0: 1100, f1: 80, dur: 1.3, vol: 0.8, dest: s.g, t: t + 0.09 }); } // 2e déflagration
   for (let i = 0; i < (big ? 9 : 5); i++) nzf({ type: 'bandpass', f0: 1800 + Math.random() * 4500, q: 4, dur: 0.04 + Math.random() * 0.05, vol: 0.06 + Math.random() * 0.06, dest: s.g, t: t + 0.25 + Math.random() * (big ? 1.4 : 0.8) }); // débris qui retombent
@@ -2328,7 +2355,7 @@ function sndSpecial(kind, k) {
 /* ---------- boucles continues : pneus, moteur ennemi le plus proche, minigun ---------- */
 function loopSrc(buf) { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; }
 function initLoops() {
-  if (SND.ready || !AC) return; SND.ready = true;
+  if (SND.ready || !AC) return; SND.ready = true; setupMix();
   // pneus qui crient sur le bitume : deux bandes de bruit étroites qui ondulent
   const sq = loopSrc(noiseBuf), b1 = AC.createBiquadFilter(), b2 = AC.createBiquadFilter(), gs = AC.createGain(); b1.type = b2.type = 'bandpass'; b1.Q.value = 14; b2.Q.value = 10; b1.frequency.value = 1150; b2.frequency.value = 1750; gs.gain.value = 0;
   sq.connect(b1).connect(gs); sq.connect(b2).connect(gs); gs.connect(sfxGain);
@@ -2350,6 +2377,7 @@ function onRoad(x, z) {
 }
 function audioUpdate(dt) {
   if (!AC) return; initLoops(); const t = AC.currentTime, on = state === 'race' && !muted && player && !player.dead;
+  const mv = state === 'race' ? 0.16 : 0.4; if (mv !== MUSV) { MUSV = mv; musGain.gain.cancelScheduledValues(t); musGain.gain.setTargetAtTime(MUSV, t, 0.4); }
   updateRocketLoops(dt);
   // glisse latérale du joueur
   const sk = SND.skid; let slip = 0, sp = 0;
@@ -2373,6 +2401,15 @@ function audioUpdate(dt) {
   wh.w.frequency.setTargetAtTime(150 + wh.spin * 520, t, 0.03); wh.wf.frequency.setTargetAtTime(500 + wh.spin * 1500, t, 0.03); wh.wg.gain.setTargetAtTime(on && player.mini > 0 ? wh.spin * 0.05 : 0, t, 0.05);
 }
 const keysBrake = () => !!(keys.ArrowDown || keys.KeyS || (touch && touch.brake));
+// ta propre mort : déflagration énorme, tout s'étouffe, les oreilles sifflent
+function sndDeath() {
+  if (!AC || muted) return; const t = AC.currentTime;
+  tn({ f0: 90, f1: 16, dur: 2.6, vol: 1.4, dest: boomBus, t }); tn({ f0: 45, f1: 15, dur: 3, vol: 1, t });
+  nzf({ type: 'lowpass', f0: 12000, f1: 400, dur: 0.18, vol: 1.4, dest: gunBus(), t });
+  nzf({ buf: brownBuf, f0: 2000, f1: 60, dur: 3, vol: 1.6, dest: boomBus, t, rev: 0.8 });
+  for (let i = 0; i < 14; i++) nzf({ type: 'bandpass', f0: 1500 + Math.random() * 4000, q: 4, dur: 0.05, vol: 0.1, t: t + 0.4 + Math.random() * 2 });
+  setTimeout(() => muffleHit(380, 3), 30); duckMusic(0.1, 3);
+}
 /* =====================================================================
    MUSIQUE DE L'ARÈNE 1 : « L'ÎLE DU DICTATEUR »
    Pastiche original d'une BO d'action 1985 : steel drums, flûte de pan,
