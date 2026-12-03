@@ -1590,14 +1590,14 @@ function fireMG(k) {
   bullets.push({ x: m.x, y: m.y, z: m.z, dx: dir.x, dy: dir.y, dz: dir.z, v: 230, t: 0.6, own: k, dmg, mini: k.mini > 0 });
   fire(m.x + dir.x * 1.4, m.y, m.z + dir.z * 1.4, k.isPlayer ? 0.45 : 0.8, 1, 1, 0);
   const near = player && Math.hypot(k.x - player.x, k.z - player.z) < 90;
-  if (k.isPlayer) { flashLight(m, 30, 0.05, 0xffc060); sfx(k.mini > 0 ? 'mg' : 'mg'); if (k.mini > 0) sfx2('mini'); } else if (near) sfx('mgfar');
+  if (k.isPlayer) flashLight(m, 30, 0.05, 0xffc060); if (k.isPlayer || near) sndMG(k);
 }
 function fireRocket(k, tgtOverride, spread, o) {
   const m = muzzle(k), f = fwdOf(k), tgt = tgtOverride || findTarget(k, 150, 0.4, false);
   const a = spread || 0, d = V3(f.x * Math.cos(a) - f.z * Math.sin(a), 0.05, f.z * Math.cos(a) + f.x * Math.sin(a)).normalize();
   const mesh = new THREE.Mesh(rocketGeo, rocketMat); mesh.position.copy(m); scene.add(mesh);
   rockets.push(Object.assign({ m: mesh, x: m.x, y: m.y - 0.2, z: m.z, dx: d.x, dy: d.y, dz: d.z, v: 55, t: 3.5, own: k, tgt, dmg: 42, turn: spread ? 3.5 : 2.4, rad: 8 }, o || {})); if (o && o.scale) mesh.scale.setScalar(o.scale);
-  if (k.isPlayer || (player && Math.hypot(k.x - player.x, k.z - player.z) < 100)) sfx('rocket');
+  sndRocketLaunch(k, o && o.big); rocketLoop(rockets[rockets.length - 1]);
   smoke(m.x, m.y, m.z, 1.2, 3, false, 1);
 }
 function useWeapon(k) {
@@ -1628,23 +1628,24 @@ function special(k) {
     if (t) { const d = Math.hypot(t.x - k.x, t.z - k.z) || 1; t.vx = (k.x - t.x) / d * 34; t.vz = (k.z - t.z) / d * 34; t.vy = 5; t.air = true; t.stunT = 1.8; t.spin = 6; damage(t, 18, k); lassoFX(k, t); } }
   if (kind === 'dynamite') for (let i = -1; i <= 1; i++) { const m = muzzle(k), a = i * 0.3, dx = f.x * Math.cos(a) - f.z * Math.sin(a), dz = f.z * Math.cos(a) + f.x * Math.sin(a), mesh = new THREE.Mesh(dynGeo, dynMat); mesh.position.copy(m); scene.add(mesh);
     bombs.push({ m: mesh, x: m.x, y: m.y, z: m.z, vx: dx * 30 + k.vx * 0.5, vy: 10 + Math.abs(i) * 2, vz: dz * 30 + k.vz * 0.5, own: k, t: 4, dmg: 60, rad: 10 }); }
-  if (kind === 'shell') { fireRocket(k, null, 0, { v: 150, vmax: 170, dmg: 90, rad: 12, big: true, tgt: findTarget(k, 160, 0.12, true), turn: 1.2, scale: 2.2 }); k.vx -= f.x * 8; k.vz -= f.z * 8; flashLight(muzzle(k), 600, 0.2, 0xffc060); if (near) sfx('bigboom'); }
+  if (kind === 'shell') { fireRocket(k, null, 0, { v: 150, vmax: 170, dmg: 90, rad: 12, big: true, tgt: findTarget(k, 160, 0.12, true), turn: 1.2, scale: 2.2 }); k.vx -= f.x * 8; k.vz -= f.z * 8; flashLight(muzzle(k), 600, 0.2, 0xffc060); }
   if (kind === 'shotgun') { const m = muzzle(k);
     for (let i = 0; i < 16; i++) { const a = (Math.random() - 0.5) * 0.6, dx = f.x * Math.cos(a) - f.z * Math.sin(a), dz = f.z * Math.cos(a) + f.x * Math.sin(a); bullets.push({ x: m.x, y: m.y, z: m.z, dx, dy: (Math.random() - 0.5) * 0.06, dz, v: 200, t: 0.12, own: k, dmg: 0, mini: false }); }
     fire(m.x + f.x * 1.5, m.y, m.z + f.z * 1.5, 1.4, 8, 3, 0); flashLight(m, 500, 0.12, 0xffc060);
     for (const o of foes) { const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz); if (d < 20 && (dx * f.x + dz * f.z) / d > Math.cos(0.45)) { damage(o, 20 + 50 * (1 - d / 20), k); o.vx += dx / d * 18; o.vz += dz / d * 18; o.spin = (Math.random() - 0.5) * 8; } }
-    if (near) sfx('bigboom'); }
+  }
+  sndSpecial(kind, k);
   if (k.isPlayer) { banner = { txt: (k.def.spName || 'COUP SPÉCIAL') + ' !', t: 1.6, col: '#ff8a20' }; sfx2('special'); shake = Math.max(shake, 0.5); }
 }
 const dynGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.8, 8), dynMat = new THREE.MeshStandardMaterial({ color: 0xc02018, roughness: 0.6, emissive: 0x300404 });
 // lasso de Buck : une corde tendue quelques instants entre les deux véhicules
 const lassoLines = [];
-function lassoFX(a, b) { const g = new THREE.BufferGeometry().setFromPoints([V3(), V3()]), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd8b878 })); scene.add(l); lassoLines.push({ l, a, b, t: 0.7 }); if (a.isPlayer || b.isPlayer) sfx2('saw'); }
+function lassoFX(a, b) { const g = new THREE.BufferGeometry().setFromPoints([V3(), V3()]), l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xd8b878 })); scene.add(l); lassoLines.push({ l, a, b, t: 0.7 }); }
 function updateLasso(dt) { for (let i = lassoLines.length - 1; i >= 0; i--) { const L = lassoLines[i]; L.t -= dt; const p = L.l.geometry.attributes.position; p.setXYZ(0, L.a.x, L.a.y + 1.8, L.a.z); p.setXYZ(1, L.b.x, L.b.y + 1.4, L.b.z); p.needsUpdate = true; if (L.t <= 0) { scene.remove(L.l); lassoLines.splice(i, 1); } } }
 // atterrissage du grand écart : onde de choc
 function slamLand(k) {
   k.slam = false; ring(k.x, k.y, k.z, 14, 0.5); dust(k.x, k.y + 0.3, k.z, 4, 0, 0, 1); sparks(k.x, k.y + 0.5, k.z, 20, 14); debris(k.x, k.y + 0.5, k.z, 6, 9);
-  const dp = player ? Math.hypot(player.x - k.x, player.z - k.z) : 999; if (dp < 90) { shake = Math.max(shake, 1.1 * (1 - dp / 90)); sfx('bigboom'); }
+  const dp = player ? Math.hypot(player.x - k.x, player.z - k.z) : 999; if (dp < 90) { shake = Math.max(shake, 1.1 * (1 - dp / 90)); } sndBoom(k.x, k.z, true);
   for (const o of karts) { if (o === k || o.dead) continue; const dx = o.x - k.x, dz = o.z - k.z, d = Math.hypot(dx, dz); if (d < 13 && Math.abs(o.y - k.y) < 3) { const f = 1 - d / 13; damage(o, 25 + 35 * f, k); o.vx += dx / (d || 1) * 22 * f; o.vz += dz / (d || 1) * 22 * f; o.vy = 7 * f + 2; o.air = true; o.stunT = 0.8; } }
   for (const mb of MOBS) if (!mb.dead && Math.hypot(mb.x - k.x, mb.z - k.z) < 13) killMob(mb, k, (mb.x - k.x) * 2, (mb.z - k.z) * 2);
 }
@@ -1657,7 +1658,8 @@ function updateWeapons(dt) {
   for (let i = bullets.length - 1; i >= 0; i--) {
     const b = bullets[i], st = b.v * dt, nx = b.x + b.dx * st, ny = b.y + b.dy * st, nz = b.z + b.dz * st; let hit = false;
     for (const k of karts) { if (k === b.own || k.dead) continue; if (Math.abs(k.x - nx) > 12 || Math.abs(k.z - nz) > 12) continue;
-      if (segSphere(b.x, b.y, b.z, nx, ny, nz, k.x, k.y + 1.2, k.z, 2.0)) { damage(k, b.dmg, b.own); sparks(nx, ny, nz, 4, 9); if (k.isPlayer || b.own.isPlayer) sfx('ricochet'); hit = true; break; } }
+      if (segSphere(b.x, b.y, b.z, nx, ny, nz, k.x, k.y + 1.2, k.z, 2.0)) { damage(k, b.dmg, b.own); sparks(nx, ny, nz, 4, 9); if (k.isPlayer || b.own.isPlayer) sndBulletHit(k, b.own); hit = true; break; } }
+    if (!hit && !b.wz && b.own && !b.own.isPlayer && player && Math.abs(player.x - nx) < 6 && Math.abs(player.z - nz) < 6 && segSphere(b.x, b.y, b.z, nx, ny, nz, player.x, player.y + 1.2, player.z, 5)) { b.wz = true; sndWhizz(b); }
     if (!hit) for (const mb of MOBS) { if (mb.dead || Math.abs(mb.x - nx) > 6 || Math.abs(mb.z - nz) > 6) continue; if (segSphere(b.x, b.y, b.z, nx, ny, nz, mb.x, mb.y + 1, mb.z, 0.8)) { killMob(mb, b.own, b.dx * 8, b.dz * 8); hit = true; break; } }
     if (!hit) for (let s4 = 1; s4 <= 3 && !hit; s4++) { const t = s4 / 3, px = b.x + (nx - b.x) * t, py = b.y + (ny - b.y) * t, pz = b.z + (nz - b.z) * t; const s = solidHit(px, py, pz, true); if (s) { if (s.glass) shatter(s); else sparks(px, py, pz, 3, 6); hit = true; } }
     if (!hit) for (const o of obstNear(nx, nz)) { if (o.dead || !o.r) continue; if (Math.hypot(o.x - nx, o.z - nz) < o.r && ny < (o.h || 6)) { if (o.barrel) hitBarrel(o, b.own, 3); sparks(nx, ny, nz, 3, 6); hit = true; break; } }
@@ -1695,7 +1697,7 @@ function blast(x, y, z, rad, dmg, own, big) {
   fire(x, y, z, rad * 0.45, big ? 44 : 26, rad * 0.9, 4); fire(x, y + rad * 0.2, z, rad * 0.25, 10, rad * 0.3, 7); ring(x, groundAt(x, z, y), z, rad * 1.1, big ? 0.55 : 0.4); smoke(x, y + 1, z, rad * 0.4, big ? 18 : 10, true, 4, 2.4); sparks(x, y, z, 16, 16); debris(x, y + 0.5, z, big ? 10 : 4, 8);
   if (y < groundAt(x, z, y) + 1.5) scorch(x, z, rad * 0.45);
   flashLight(V3(x, y, z), big ? 900 : 500, 0.5);
-  const dp = player ? Math.hypot(player.x - x, player.z - z) : 999; if (dp < 130) { shake = Math.max(shake, (big ? 1.4 : 0.9) * (1 - dp / 130)); sfx(big ? 'bigboom' : 'boom'); }
+  const dp = player ? Math.hypot(player.x - x, player.z - z) : 999; if (dp < 130) shake = Math.max(shake, (big ? 1.4 : 0.9) * (1 - dp / 130)); sndBoom(x, z, big);
   for (const k of karts) { if (k.dead) continue; const d = Math.hypot(k.x - x, k.z - z, (k.y + 1) - y); if (d < rad) { const f = 1 - d / rad; damage(k, dmg * (0.3 + 0.7 * f), own); k.vy = Math.max(k.vy, 6 * f + 2); k.air = true; const nx = (k.x - x) / (d || 1), nz = (k.z - z) / (d || 1); k.vx += nx * 13 * f; k.vz += nz * 13 * f; k.spin += (Math.random() - 0.5) * 4 * f; } }
   for (const mb of MOBS) if (!mb.dead && Math.hypot(mb.x - x, mb.z - z) < rad) killMob(mb, own, (mb.x - x) * 2, (mb.z - z) * 2);
   for (const g of GLASS) if (!g.dead && Math.hypot((g.x0 + g.x1) / 2 - x, (g.z0 + g.z1) / 2 - z) < rad + 2) shatter(g);
@@ -1717,7 +1719,7 @@ function destroy(k, why) {
   const killer = k.lastHit && k.lastHit !== k && !k.lastHit.dead ? k.lastHit : (k.lastHit && k.lastHit !== k ? k.lastHit : null);
   if (killer) { killer.kills++; killer.sp = Math.min(1, killer.sp + 0.25); }
   feed.unshift({ t: 5, txt: why ? k.name + ' ' + why : killer ? killer.name + ' > ' + k.name : k.name + ' A EXPLOSÉ', me: (killer && killer.isPlayer) || k.isPlayer }); feed.length = Math.min(feed.length, 4);
-  if (killer && killer.isPlayer) { sfx('kill'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: k.steamT > 0 ? 'VA TE DÉTENDRE !' : PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
+  if (killer && killer.isPlayer) { sfx2('killjingle'); hitstop(0.12); slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; bubble = { txt: k.steamT > 0 ? 'VA TE DÉTENDRE !' : PUNCH[Math.random() * PUNCH.length | 0], t: 2.6 };
     banner = { txt: why ? 'NOYÉ !' : 'TAKEDOWN !', t: 1.8, col: '#ffd040', big: true, y: 0.8, k: 0.7 }; takedowns++; }
   if (k.isPlayer) { banner = { txt: 'DÉTRUIT !', t: 3, col: '#ff4030' }; slowT = 1.9; killCam = { k, t: 0, a0: Math.atan2(camPos.z - k.z, camPos.x - k.x) }; sfx('lose'); }
   const alive = karts.filter(o => !o.dead);
@@ -1850,7 +1852,7 @@ function slideOff(k, nx, nz, vn) {
   const sp = Math.hypot(k.vx, k.vz); if (sp < 4 || -vn > sp * 0.62) return false;
   k.vx -= nx * vn * 1.05; k.vz -= nz * vn * 1.05; const loss = 1 - 0.3 * (-vn / sp); k.vx *= loss; k.vz *= loss;
   const f = fwdOf(k); if (k.vx * f.x + k.vz * f.z > 0) { const ta = Math.atan2(-k.vz, k.vx); let d = ta - k.a; d = Math.atan2(Math.sin(d), Math.cos(d)); k.a += d * 0.35; k.yawRate *= 0.5; }
-  if (-vn > 6) { sparks(k.x - nx * 1.6, k.y + 0.8, k.z - nz * 1.6, 3, 5); if (k.isPlayer) { shake = Math.max(shake, 0.12); sfx('bump'); } }
+  if (-vn > 6) { sparks(k.x - nx * 1.6, k.y + 0.8, k.z - nz * 1.6, 3, 5); if (k.isPlayer) shake = Math.max(shake, 0.12); sndCrash(k.x, k.z, (-vn - 6) / 30, true); }
   return true;
 }
 // petits éléments de décor : on les fauche au lieu de s'y planter
@@ -1889,7 +1891,7 @@ function drive(k, inp, dt) {
   // relief
   const gnd = groundAt(k.x, k.z, k.y);
   if (!k.air) { const vyNew = (gnd - k.y) / dt; if (gnd >= k.y - 0.35 && !((k.vyEst || 0) > 3 && vyNew < -0.5)) { k.vyEst = vyNew; k.y = gnd; } else { k.air = true; k.vy = Math.max(0, Math.min(14, (k.vyEst || 0) * 1.05)); if (k.isPlayer && k.vy > 4) sfx('hop'); } }
-  else { k.vy -= 26 * dt; k.y += k.vy * dt; if (k.y <= gnd) { if (k.vy < -9 && !k.slam) { if (k.isPlayer) { sfx('bump'); shake = Math.max(shake, 0.5); } damage(k, (-k.vy - 9) * 0.8, null); dust(k.x, k.y + 0.3, k.z, 1.5, 0, 0, 0.6); } k.y = gnd; k.vy = 0; k.air = false; k.vyEst = 0; if (k.slam) slamLand(k); } }
+  else { k.vy -= 26 * dt; k.y += k.vy * dt; if (k.y <= gnd) { if (k.vy < -9 && !k.slam) { if (k.isPlayer) { sfx('bump'); shake = Math.max(shake, 0.5); } damage(k, (-k.vy - 9) * 0.8, null); dust(k.x, k.y + 0.3, k.z, 1.5, 0, 0, 0.6); } if (k.vy < -5) sndLand(k, -k.vy); k.y = gnd; k.vy = 0; k.air = false; k.vyEst = 0; if (k.slam) slamLand(k); } }
   k.boostT = Math.max(0, k.boostT - dt); k.nitroT = Math.max(0, k.nitroT - dt); k.fwd = vf;
   // murs, haies, vitres
   const rad = 1.6;
@@ -1905,7 +1907,7 @@ function drive(k, inp, dt) {
     if (s.glass) { if (-vn > 3 || Math.hypot(k.vx, k.vz) > 6) { shatter(s); k.vx *= 0.88; k.vz *= 0.88; if (k.isPlayer) shake = Math.max(shake, 0.35); continue; } }
     k.x += nx * pen; k.z += nz * pen;
     if (vn < 0 && slideOff(k, nx, nz, vn)) continue;
-    if (vn < 0) { k.vx -= nx * vn * 1.25; k.vz -= nz * vn * 1.25; k.vx *= 0.82; k.vz *= 0.82; if (-vn > 18) { damage(k, (-vn - 18) * 0.7, null); sparks(k.x - nx * 1.6, k.y + 1, k.z - nz * 1.6, 8, 8); if (k.isPlayer) { shake = Math.max(shake, 0.45); sfx2('crunch'); } } else if (k.isPlayer && -vn > 5) sfx('bump'); }
+    if (vn < 0) { k.vx -= nx * vn * 1.25; k.vz -= nz * vn * 1.25; k.vx *= 0.82; k.vz *= 0.82; if (-vn > 18) { damage(k, (-vn - 18) * 0.7, null); sparks(k.x - nx * 1.6, k.y + 1, k.z - nz * 1.6, 8, 8); if (k.isPlayer) shake = Math.max(shake, 0.45); sndCrash(k.x, k.z, 0.5 + (-vn - 18) / 25); } else if (-vn > 5) sndCrash(k.x, k.z, (-vn - 5) / 30); }
   }
   for (const o of obstNear(k.x, k.z)) { if (o.dead || !o.r || k.y > (o.h || 99)) continue; const dx = k.x - o.x, dz = k.z - o.z, d = Math.hypot(dx, dz), min = o.r + 1.6; if (d < min && d > 0.001) {
     const nx = dx / d, nz = dz / d, vn = k.vx * nx + k.vz * nz;
@@ -1913,7 +1915,7 @@ function drive(k, inp, dt) {
     k.x = o.x + nx * min; k.z = o.z + nz * min;
     if (vn < 0 && slideOff(k, nx, nz, vn)) { if (o.barrel) hitBarrel(o, k, 99); continue; }
     if (vn < 0 && o.r > 1) { const tx = -nz, tz = nx, sd = Math.sign(k.vx * tx + k.vz * tz) || (k.id % 2 ? 1 : -1); k.vx += tx * sd * -vn * 0.55; k.vz += tz * sd * -vn * 0.55; const f2 = fwdOf(k); const ta = Math.atan2(-(tz * sd), tx * sd); let d = ta - k.a; d = Math.atan2(Math.sin(d), Math.cos(d)); if (f2.x * nx + f2.z * nz < 0) k.a += d * 0.25; }
-    if (vn < 0) { k.vx -= nx * vn * 1.35; k.vz -= nz * vn * 1.35; k.vx *= 0.8; k.vz *= 0.8; if (-vn > 18) { damage(k, (-vn - 18) * 0.7, null); sparks(k.x - nx * 1.6, k.y + 1, k.z - nz * 1.6, 8, 8); if (k.isPlayer) { shake = Math.max(shake, 0.4); sfx2('crunch'); } } else if (k.isPlayer && -vn > 5) sfx('bump'); }
+    if (vn < 0) { k.vx -= nx * vn * 1.35; k.vz -= nz * vn * 1.35; k.vx *= 0.8; k.vz *= 0.8; if (-vn > 18) { damage(k, (-vn - 18) * 0.7, null); sparks(k.x - nx * 1.6, k.y + 1, k.z - nz * 1.6, 8, 8); if (k.isPlayer) shake = Math.max(shake, 0.4); sndCrash(k.x, k.z, 0.5 + (-vn - 18) / 25); } else if (-vn > 5) sndCrash(k.x, k.z, (-vn - 5) / 30); }
     if (o.barrel) hitBarrel(o, k, 99); } }
   // limites et noyade
   if (Math.abs(k.x) > AR - 1.6) { const sx = Math.sign(k.x); k.x = sx * (AR - 1.6); if (k.vx * sx > 0 && !slideOff(k, -sx, 0, k.vx * -sx)) k.vx *= -0.3; }
@@ -1935,7 +1937,7 @@ function ramFX(att, vic, x, y, z, dmg) {
   sparks(x, y, z, 14 + Math.min(20, dmg), 12); debris(x, y, z, Math.min(5, 1 + dmg / 12 | 0), 7);
   const k = Math.min(1, dmg / 40); vic.spin += (Math.random() < 0.5 ? -1 : 1) * (1 + 3 * k); att.spin += (Math.random() - 0.5) * 1.2;
   if (dmg > 14 && !vic.dead) { vic.vy = Math.max(vic.vy, 2 + 6 * k); vic.air = true; }
-  if (att.isPlayer || vic.isPlayer) { sfx2('crunch'); if (dmg > 18) sfx('bump'); shake = Math.max(shake, 0.4 + 0.8 * k); hitstop(0.03 + 0.07 * k); }
+  sndCrash(x, z, 0.25 + dmg / 45); if (att.isPlayer || vic.isPlayer) { shake = Math.max(shake, 0.4 + 0.8 * k); hitstop(0.03 + 0.07 * k); }
   if (att.isPlayer && dmg > 6) { popups.push({ txt: '-' + Math.round(dmg), x: vic.x, y: vic.y + 3, z: vic.z, t: 0.9, big: dmg > 25 }); if (dmg > 28 && !vic.dead) banner = { txt: 'PERCUTÉ !', t: 0.7, col: '#ff8a20' }; }
 }
 function carCollisions() {
@@ -2055,7 +2057,7 @@ function updateCamera(rdt) {
 function render(dt, rdt) {
   placeCars(dt); updateCamera(rdt);
   postMat.uniforms.flash.value.set(1, 0.15, 0.08, hurtT * 0.9);
-  R.setRenderTarget(RT); R.render(scene, camera);
+  if (window.__noGL) return; R.setRenderTarget(RT); R.render(scene, camera);
   R.setRenderTarget(null); R.render(postScene, postCam);
   drawHUD(rdt);
 }
@@ -2134,33 +2136,243 @@ function sfx2(n) {
     case 'mini': nzf({ type: 'bandpass', f0: 1800 * r, f1: 900, q: 1, dur: 0.04, vol: 0.18 }); break;
     case 'special': nzf({ type: 'bandpass', f0: 200, f1: 3500, q: 1, dur: 0.7, vol: 0.4 }); [440, 554, 659, 880].forEach((f, i) => osc(f, 0.09, 'p25', 0.07, t + i * 0.06)); break;
     case 'saw': tn({ f0: 1700 * r, f1: 2600, dur: 0.45, vol: 0.05, type: 'sawtooth' }); nzf({ type: 'highpass', f0: 4000, dur: 0.3, vol: 0.12 }); break;
-    case 'flame': nzf({ type: 'bandpass', f0: 500 * r, q: 0.7, dur: 0.16, vol: 0.28 }); nzf({ type: 'lowpass', f0: 220, dur: 0.16, vol: 0.3, buf: brownBuf }); break;
+    case 'flame': nzf({ type: 'bandpass', f0: 500 * r, q: 0.7, dur: 0.2, vol: 0.32, atk: 0.02 }); nzf({ type: 'lowpass', f0: 260, dur: 0.22, vol: 0.5, buf: brownBuf, dest: boomBus, atk: 0.02 }); nzf({ type: 'highpass', f0: 4000, dur: 0.18, vol: 0.06 }); break;
+    case 'killjingle': [392, 523, 784].forEach((f, i) => osc(f, 0.12, 'p25', 0.07, t + 0.25 + i * 0.07)); break;
     case 'steam': nzf({ type: 'highpass', f0: 2500, dur: 1.4, vol: 0.22, atk: 0.05 }); nzf({ type: 'bandpass', f0: 5000, q: 1, dur: 1.3, vol: 0.1 }); break;
     case 'splash': nzf({ type: 'lowpass', f0: 2500, f1: 300, dur: 1.2, vol: 0.5 }); tn({ f0: 90, f1: 40, dur: 0.4, vol: 0.4 }); break;
   }
 }
 /* =====================================================================
-   SON MOTEUR
+   SON MOTEUR — V8 qui gronde : dents de scie saturées, sub, admission, sifflement de turbo
    ===================================================================== */
 let eng = null;
 function engineStart() {
   if (!AC || eng) return;
-  const o1 = AC.createOscillator(), o2 = AC.createOscillator(), o3 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), g3 = AC.createGain();
-  o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'triangle'; f.type = 'lowpass'; f.frequency.value = 600; g.gain.value = 0; g3.gain.value = 0;
-  o1.connect(f); o2.connect(f); f.connect(g).connect(sfxGain); o3.connect(g3).connect(sfxGain); o1.start(); o2.start(); o3.start();
-  eng = { o1, o2, o3, f, g, g3 };
+  const o1 = AC.createOscillator(), o2 = AC.createOscillator(), o3 = AC.createOscillator(), o4 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), g3 = AC.createGain();
+  o1.type = 'sawtooth'; o2.type = 'square'; o3.type = 'triangle'; o4.type = 'sawtooth'; o4.detune.value = 14; f.type = 'lowpass'; f.Q.value = 2.5; f.frequency.value = 600; g.gain.value = 0; g3.gain.value = 0;
+  // saturation : le moteur grogne au lieu de bourdonner
+  const ws = AC.createWaveShaper(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 3.2); } ws.curve = cv;
+  // ronflement irrégulier des cylindres (modulation d'amplitude)
+  const am = AC.createOscillator(), amg = AC.createGain(), trem = AC.createGain(); am.type = 'square'; am.frequency.value = 12; amg.gain.value = 0.25; trem.gain.value = 0.75; am.connect(amg).connect(trem.gain);
+  o1.connect(f); o2.connect(f); o4.connect(f); f.connect(ws).connect(trem).connect(g).connect(sfxGain); o3.connect(g3).connect(sfxGain);
+  // admission d'air
+  const n = AC.createBufferSource(); n.buffer = brownBuf; n.loop = true; const nf2 = AC.createBiquadFilter(); nf2.type = 'bandpass'; nf2.frequency.value = 400; nf2.Q.value = 1; const ng = AC.createGain(); ng.gain.value = 0; n.connect(nf2).connect(ng).connect(sfxGain);
+  // turbo
+  const tb = AC.createOscillator(), tg = AC.createGain(); tb.type = 'sine'; tb.frequency.value = 2400; tg.gain.value = 0; tb.connect(tg).connect(sfxGain);
+  [o1, o2, o3, o4, am, n, tb].forEach(o => o.start());
+  eng = { o1, o2, o3, o4, f, g, g3, am, ng, nf2, tb, tg, pv: 0 };
 }
 function engineUpdate() {
   if (!eng) return;
   const on = state === 'race' && !muted && player && !player.dead, t = AC.currentTime;
   const lims = [0, 0.27, 0.52, 0.76, 1.05], gear = (player && player.gear) || 1, r = on ? Math.max(0, Math.min(1.2, player.fwd / VMAX)) : 0;
-  const rpm = Math.max(0, Math.min(1.2, (r - lims[gear - 1]) / (lims[gear] - lims[gear - 1])));
-  const base = 30 + rpm * 44 + gear * 7 + (player && player.boostT > 0 ? 18 : 0);
-  eng.o1.frequency.setTargetAtTime(base, t, 0.04); eng.o2.frequency.setTargetAtTime(base * 0.5, t, 0.04); eng.o3.frequency.setTargetAtTime(base * 0.25 + 10, t, 0.05);
-  eng.f.frequency.setTargetAtTime(340 + rpm * 900 + gear * 120, t, 0.05);
-  eng.g.gain.setTargetAtTime(on ? 0.035 + rpm * 0.025 : 0, t, 0.06); eng.g3.gain.setTargetAtTime(on ? 0.11 : 0, t, 0.08);
+  const rpm = Math.max(0, Math.min(1.2, (r - lims[gear - 1]) / (lims[gear] - lims[gear - 1]))), boost = player && player.boostT > 0;
+  const base = 28 + rpm * 46 + gear * 7 + (boost ? 18 : 0), air = on && player.air;
+  const acc = on ? clamp((player.fwd - eng.pv) * 3, 0, 1) : 0; eng.pv = on ? player.fwd : 0;     // on accélère : le moteur charge
+  eng.o1.frequency.setTargetAtTime(base * (air ? 1.25 : 1), t, 0.04); eng.o4.frequency.setTargetAtTime(base * 1.005, t, 0.04); eng.o2.frequency.setTargetAtTime(base * 0.5, t, 0.04); eng.o3.frequency.setTargetAtTime(base * 0.25 + 10, t, 0.05);
+  eng.am.frequency.setTargetAtTime(base * 0.25, t, 0.05);
+  eng.f.frequency.setTargetAtTime(300 + rpm * 1100 + gear * 130 + acc * 500, t, 0.05);
+  eng.g.gain.setTargetAtTime(on ? 0.03 + rpm * 0.03 + acc * 0.02 : 0, t, 0.06); eng.g3.gain.setTargetAtTime(on ? 0.13 : 0, t, 0.08);
+  eng.nf2.frequency.setTargetAtTime(250 + rpm * 700, t, 0.05); eng.ng.gain.setTargetAtTime(on ? 0.05 + acc * 0.12 : 0, t, 0.06);
+  eng.tb.frequency.setTargetAtTime(1800 + r * 1600, t, 0.1); eng.tg.gain.setTargetAtTime(on ? (boost ? 0.025 : 0.006 * r) : 0, t, 0.1);
+  audioUpdate(1 / 60);
 }
-
+/* =====================================================================
+   SOUND DESIGN DE GUERRE — tout est synthétisé en direct (aucun fichier)
+   son spatialisé (gauche/droite, distance, retard du son), mitrailleuse lourde,
+   crissements de pneus, tôle froissée, roquettes qui sifflent en vol
+   ===================================================================== */
+const SND = { lastMG: 0, loops: [], skid: null, foeEng: null, whine: null, ready: false };
+// prise de son à un point du décor : volume selon la distance, panoramique selon la caméra, aigus étouffés au loin
+function spot(x, z, vol) {
+  const dx = x - camPos.x, dz = z - camPos.z, d = Math.hypot(dx, dz);
+  let fx = camLook.x - camPos.x, fz = camLook.z - camPos.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+  const pan = d > 0.5 ? clamp((dx * -fz + dz * fx) / d, -1, 1) * Math.min(1, d / 8) * 0.85 : 0;
+  const att = (vol || 1) / (1 + Math.pow(d / 26, 1.6));
+  const g = AC.createGain(); g.gain.value = att;
+  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(900, 19000 / (1 + d / 22));
+  g.connect(lp);
+  if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan; lp.connect(p).connect(sfxGain); } else lp.connect(sfxGain);
+  return { g, d, att, delay: Math.min(0.45, d / 343) };
+}
+const hear = (x, z, max) => AC && !muted && player && Math.hypot(x - camPos.x, z - camPos.z) < (max || 140);
+let distBus = null;
+function gunBus() {
+  if (distBus) return distBus;
+  // saturation légère : la mitrailleuse « crache » au lieu de cliqueter
+  distBus = AC.createGain(); distBus.gain.value = 0.75; const ws = AC.createWaveShaper(), cv = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 4) * 0.9; }
+  ws.curve = cv; distBus.connect(ws).connect(sfxGain); return distBus;
+}
+/* ---------- mitrailleuse lourde ---------- */
+function sndMG(k) {
+  if (!AC || muted) return;
+  const r = 0.92 + Math.random() * 0.16, mini = k.mini > 0;
+  if (k.isPlayer) {
+    const t = AC.currentTime, gb = gunBus(); SND.lastMG = performance.now();
+    nzf({ type: 'highpass', f0: 2200, dur: 0.022, vol: 0.42, t });                                            // claquement de la détonation
+    nzf({ type: 'bandpass', f0: 760 * r, f1: 240, q: 0.9, dur: mini ? 0.06 : 0.12, vol: mini ? 0.45 : 0.75, dest: gb, t });  // corps du coup
+    tn({ f0: 120 * r, f1: 38, dur: mini ? 0.06 : 0.11, vol: mini ? 0.45 : 0.75, dest: boomBus, t });         // coup dans la poitrine
+    if (!mini) nzf({ buf: brownBuf, f0: 900, f1: 140, dur: 0.38, vol: 0.22, rev: 0.4, t: t + 0.01 });        // écho sur l'île
+    tn({ f0: 2600 * r, f1: 1900, dur: 0.014, vol: 0.05, type: 'square', t: t + 0.035 });                    // culasse
+    if (Math.random() < 0.28) tn({ f0: 3600 + Math.random() * 1800, f1: 3000, dur: 0.06, vol: 0.035, type: 'triangle', t: t + 0.22 + Math.random() * 0.25 }); // douille qui tombe
+  } else {
+    if (!hear(k.x, k.z, 120)) return;
+    const now = performance.now(); if (k._mgS && now - k._mgS < 70) return; k._mgS = now;
+    const s = spot(k.x, k.z, 1.1), t = AC.currentTime + s.delay;
+    nzf({ type: 'highpass', f0: 1800, dur: 0.02, vol: 0.3, dest: s.g, t });
+    nzf({ type: 'bandpass', f0: 620 * r, f1: 220, q: 0.9, dur: 0.1, vol: 0.7, dest: s.g, t, rev: 0.3 * Math.min(1, s.d / 40) });
+    tn({ f0: 100, f1: 40, dur: 0.08, vol: 0.5, dest: s.g, t });
+  }
+}
+/* ---------- impacts de balles ---------- */
+function sndBulletHit(k, own) {
+  if (!AC || muted) return;
+  const t = AC.currentTime, r = 0.85 + Math.random() * 0.3;
+  if (k.isPlayer) {            // on se fait allumer : la tôle sonne
+    const now = performance.now(); if (now - (SND.hitT || 0) < 55) return; SND.hitT = now;
+    tn({ f0: 1900 * r, f1: 1500 * r, dur: 0.12, vol: 0.09, type: 'triangle', t }); tn({ f0: 3100 * r, f1: 2600, dur: 0.07, vol: 0.05, type: 'triangle', t });
+    nzf({ type: 'bandpass', f0: 2600, q: 1.5, dur: 0.05, vol: 0.32, t }); tn({ f0: 160, f1: 70, dur: 0.06, vol: 0.25, t });
+  } else if (own && own.isPlayer) {   // nos balles qui crépitent sur la carrosserie ennemie
+    const now = performance.now(); if (now - (SND.tickT || 0) < 45) return; SND.tickT = now;
+    const s = spot(k.x, k.z, 1.3);
+    tn({ f0: 2300 * r, f1: 1700, dur: 0.06, vol: 0.12, type: 'triangle', dest: s.g, t }); nzf({ type: 'highpass', f0: 3000, dur: 0.03, vol: 0.25, dest: s.g, t });
+  }
+}
+// balle ennemie qui frôle la caméra
+function sndWhizz(b) {
+  if (!AC || muted) return; const now = performance.now(); if (now - (SND.wzT || 0) < 90) return; SND.wzT = now;
+  const s = spot(b.x, b.z, 2.2), t = AC.currentTime;
+  nzf({ type: 'bandpass', f0: 4200, f1: 1300, q: 3, dur: 0.14, vol: 0.4, dest: s.g, t, atk: 0.02 });
+}
+/* ---------- tôle froissée : chocs entre véhicules et contre les murs ---------- */
+function sndCrash(x, z, power, scrape) {
+  if (!hear(x, z, 120)) return;
+  const now = performance.now(); if (now - (SND.crashT || 0) < 90) return; SND.crashT = now;
+  const i = clamp(power, 0, 1), s = spot(x, z, 1.6), t = AC.currentTime + s.delay, r = 0.9 + Math.random() * 0.2;
+  tn({ f0: 95 * r, f1: 32, dur: 0.25 + 0.25 * i, vol: (0.45 + 0.55 * i) * Math.min(1, s.att * 1.5), dest: boomBus, t });            // impact sourd
+  nzf({ type: 'bandpass', f0: 1300 * r, f1: 260, q: 0.9, dur: 0.18 + 0.3 * i, vol: 0.55 + 0.45 * i, dest: s.g, t, rev: 0.2 });       // tôle qui plie
+  nzf({ buf: brownBuf, f0: 700, f1: 120, dur: 0.3 + 0.3 * i, vol: 0.5 * i + 0.2, dest: s.g, t });
+  const parts = [523, 861, 1397, 2217, 3110];                                                                                     // résonances du métal
+  for (let p = 0; p < 3 + (i * 2 | 0); p++) { const f = parts[p] * r * (0.97 + Math.random() * 0.06); tn({ f0: f, f1: f * 0.92, dur: 0.25 + 0.55 * i, vol: (0.03 + 0.05 * i) / (1 + p * 0.3), type: 'triangle', dest: s.g, t: t + 0.005 }); }
+  for (let n = 0; n < 2 + (i * 6 | 0); n++) nzf({ type: 'bandpass', f0: 2000 + Math.random() * 4500, q: 6, dur: 0.04, vol: 0.06 + 0.05 * i, dest: s.g, t: t + 0.06 + Math.random() * (0.2 + 0.4 * i) }); // boulons, éclats
+  if (scrape) nzf({ type: 'bandpass', f0: 2600, f1: 1800, q: 2.5, dur: 0.35, vol: 0.22, dest: s.g, t });                          // raclement
+  if (i > 0.5 && (s.d < 20)) duckMusic(0.6, 0.4);
+}
+// atterrissage après un saut : suspensions qui encaissent
+function sndLand(k, v) {
+  if (!hear(k.x, k.z, 60)) return; const s = spot(k.x, k.z, 1.4), t = AC.currentTime, i = clamp(v / 14, 0.2, 1);
+  tn({ f0: 80, f1: 30, dur: 0.25, vol: 0.7 * i, dest: boomBus, t }); nzf({ buf: brownBuf, f0: 900, f1: 120, dur: 0.3, vol: 0.5 * i, dest: s.g, t });
+  tn({ f0: 190, f1: 120, dur: 0.12, vol: 0.06 * i, type: 'square', dest: s.g, t: t + 0.06 }); tn({ f0: 240, f1: 150, dur: 0.1, vol: 0.04 * i, type: 'square', dest: s.g, t: t + 0.16 });
+}
+/* ---------- roquettes ---------- */
+function sndRocketLaunch(k, heavy) {
+  if (!hear(k.x, k.z, 130)) return;
+  const s = spot(k.x, k.z, 1.5), t = AC.currentTime + s.delay;
+  tn({ f0: heavy ? 70 : 90, f1: 30, dur: heavy ? 0.5 : 0.25, vol: (heavy ? 1 : 0.7) * Math.min(1, s.att * 1.4), dest: boomBus, t }); // départ
+  nzf({ type: 'highpass', f0: 1500, dur: 0.05, vol: 0.5, dest: s.g, t });                                                     // allumage
+  nzf({ type: 'bandpass', f0: 350, f1: 2400, q: 1.1, dur: 0.55, vol: 0.55, dest: s.g, t, atk: 0.015, rev: 0.35 });             // souffle qui monte
+  nzf({ buf: brownBuf, f0: 1200, f1: 300, dur: 0.6, vol: 0.4, dest: s.g, t });
+  if (heavy) { nzf({ type: 'lowpass', f0: 6000, f1: 400, dur: 0.12, vol: 0.9, dest: s.g, t }); nzf({ buf: brownBuf, f0: 1500, f1: 90, dur: 1.4, vol: 0.8, dest: s.g, t, rev: 0.7 }); }
+}
+// moteur-fusée qui siffle en vol, avec effet Doppler quand il passe près de toi
+function rocketLoop(r) {
+  if (!AC || muted || SND.loops.length >= 8) return;
+  const src = AC.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 0.9;
+  const lo = AC.createBufferSource(); lo.buffer = brownBuf; lo.loop = true; const lf = AC.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 500;
+  const g = AC.createGain(); g.gain.value = 0; const p = AC.createStereoPanner ? AC.createStereoPanner() : null;
+  src.connect(bp).connect(g); lo.connect(lf).connect(g); if (p) g.connect(p).connect(sfxGain); else g.connect(sfxGain);
+  src.start(); lo.start(); SND.loops.push({ r, src, lo, bp, g, p, pd: null });
+}
+function updateRocketLoops(dt) {
+  for (let i = SND.loops.length - 1; i >= 0; i--) {
+    const L = SND.loops[i], r = L.r, t = AC.currentTime;
+    if (!rockets.includes(r) || muted || state !== 'race') { L.g.gain.setTargetAtTime(0, t, 0.03); try { L.src.stop(t + 0.2); L.lo.stop(t + 0.2); } catch (e) {} SND.loops.splice(i, 1); continue; }
+    const dx = r.x - camPos.x, dz = r.z - camPos.z, d = Math.hypot(dx, dz) || 1;
+    const vr = d && L.pd !== null ? (L.pd - d) / Math.max(dt, 1e-3) : 0; L.pd = d;                     // vitesse d'approche
+    const dop = clamp(343 / (343 - clamp(vr, -200, 200)), 0.7, 1.6);
+    let fx = camLook.x - camPos.x, fz = camLook.z - camPos.z; const fl = Math.hypot(fx, fz) || 1;
+    L.src.playbackRate.setTargetAtTime(dop, t, 0.03); L.bp.frequency.setTargetAtTime(1300 * dop, t, 0.03);
+    L.g.gain.setTargetAtTime(0.55 / (1 + Math.pow(d / 18, 1.5)), t, 0.03);
+    if (L.p) L.p.pan.setTargetAtTime(clamp((dx * -fz / fl + dz * fx / fl) / d, -1, 1) * 0.85, t, 0.03);
+  }
+}
+/* ---------- explosions : retard du son selon la distance, étouffée au loin ---------- */
+function sndBoom(x, z, big) {
+  if (!AC || muted) return;
+  const s = spot(x, z, big ? 1.8 : 1.4), t = AC.currentTime + s.delay, k = big ? 1.3 : 1, near = clamp(1 - s.d / 140, 0, 1);
+  const now = performance.now(); if (now - (SND.boomT || 0) < 70) return; SND.boomT = now;
+  tn({ f0: 110, f1: 24, dur: 1 * k, vol: 0.95 * Math.max(0.15, near), dest: boomBus, t });                          // basse qui fait trembler
+  nzf({ type: 'lowpass', f0: 8000, f1: 500, dur: 0.08, vol: 0.9, dest: s.g, t });                                     // craquement
+  nzf({ buf: brownBuf, f0: 1700, f1: 100, dur: 1.6 * k, vol: 1.1, dest: s.g, t, rev: 0.6 * (1.2 - near) });        // grondement
+  nzf({ type: 'bandpass', f0: 1000, f1: 180, q: 0.6, dur: 0.55 * k, vol: 0.5, dest: s.g, t });                        // souffle
+  if (big) { tn({ f0: 70, f1: 22, dur: 1.2, vol: 0.7 * Math.max(0.15, near), dest: boomBus, t: t + 0.09 }); nzf({ buf: brownBuf, f0: 1100, f1: 80, dur: 1.3, vol: 0.8, dest: s.g, t: t + 0.09 }); } // 2e déflagration
+  for (let i = 0; i < (big ? 9 : 5); i++) nzf({ type: 'bandpass', f0: 1800 + Math.random() * 4500, q: 4, dur: 0.04 + Math.random() * 0.05, vol: 0.06 + Math.random() * 0.06, dest: s.g, t: t + 0.25 + Math.random() * (big ? 1.4 : 0.8) }); // débris qui retombent
+  if (big) for (let i = 0; i < 10; i++) nzf({ type: 'highpass', f0: 3000, dur: 0.02, vol: 0.05, dest: s.g, t: t + 0.4 + Math.random() * 1.6 });  // feu qui crépite
+  duckMusic(big ? 0.25 : 0.5, big ? 1.1 : 0.6);
+}
+/* ---------- coups spéciaux ---------- */
+function sndSpecial(kind, k) {
+  if (!hear(k.x, k.z, 120)) return;
+  const s = spot(k.x, k.z, 1.5), t = AC.currentTime + s.delay;
+  if (kind === 'shell') { tn({ f0: 60, f1: 22, dur: 0.9, vol: 1, dest: boomBus, t }); nzf({ type: 'lowpass', f0: 9000, f1: 300, dur: 0.15, vol: 1, dest: s.g, t }); nzf({ buf: brownBuf, f0: 2000, f1: 80, dur: 2, vol: 1, dest: s.g, t, rev: 0.9 }); tn({ f0: 300, f1: 180, dur: 0.15, vol: 0.06, type: 'square', dest: s.g, t: t + 0.5 }); }
+  if (kind === 'shotgun') { tn({ f0: 140, f1: 35, dur: 0.3, vol: 1, dest: boomBus, t }); nzf({ type: 'highpass', f0: 1500, dur: 0.06, vol: 0.8, dest: s.g, t }); nzf({ type: 'bandpass', f0: 900, f1: 200, q: 0.7, dur: 0.4, vol: 0.9, dest: gunBus(), t }); nzf({ buf: brownBuf, f0: 1200, f1: 100, dur: 1, vol: 0.5, dest: s.g, t, rev: 0.6 });
+    tn({ f0: 900, f1: 600, dur: 0.05, vol: 0.06, type: 'square', dest: s.g, t: t + 0.35 }); tn({ f0: 700, f1: 500, dur: 0.05, vol: 0.06, type: 'square', dest: s.g, t: t + 0.45 }); }   // on recharge
+  if (kind === 'lasso') { nzf({ type: 'bandpass', f0: 600, f1: 3000, q: 2, dur: 0.35, vol: 0.35, dest: s.g, t }); nzf({ type: 'highpass', f0: 2500, dur: 0.04, vol: 0.6, dest: s.g, t: t + 0.33 }); tn({ f0: 180, f1: 90, dur: 0.2, vol: 0.4, dest: s.g, t: t + 0.36 }); } // sifflement puis claquement
+  if (kind === 'dynamite') { nzf({ type: 'highpass', f0: 3500, dur: 0.9, vol: 0.18, dest: s.g, t, atk: 0.05 }); for (let i = 0; i < 8; i++) nzf({ type: 'bandpass', f0: 4000 + Math.random() * 2000, q: 4, dur: 0.02, vol: 0.12, dest: s.g, t: t + Math.random() * 0.9 }); nzf({ type: 'bandpass', f0: 1200, f1: 400, q: 1, dur: 0.25, vol: 0.3, dest: s.g, t }); } // mèche qui grésille
+  if (kind === 'cleavers') for (let i = 0; i < 4; i++) nzf({ type: 'bandpass', f0: 3000, f1: 900, q: 2, dur: 0.25, vol: 0.3, dest: s.g, t: t + i * 0.05 });
+  if (kind === 'arrows') for (let i = 0; i < 5; i++) { nzf({ type: 'bandpass', f0: 2500, f1: 700, q: 2.5, dur: 0.2, vol: 0.3, dest: s.g, t: t + i * 0.06 }); tn({ f0: 200, f1: 90, dur: 0.06, vol: 0.2, dest: s.g, t: t + i * 0.06 }); }
+  if (kind === 'split') { nzf({ type: 'bandpass', f0: 300, f1: 1800, q: 1, dur: 0.6, vol: 0.5, dest: s.g, t }); tn({ f0: 70, f1: 140, dur: 0.4, vol: 0.4, type: 'sawtooth', dest: s.g, t }); }
+}
+/* ---------- boucles continues : pneus, moteur ennemi le plus proche, minigun ---------- */
+function loopSrc(buf) { const s = AC.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; }
+function initLoops() {
+  if (SND.ready || !AC) return; SND.ready = true;
+  // pneus qui crient sur le bitume : deux bandes de bruit étroites qui ondulent
+  const sq = loopSrc(noiseBuf), b1 = AC.createBiquadFilter(), b2 = AC.createBiquadFilter(), gs = AC.createGain(); b1.type = b2.type = 'bandpass'; b1.Q.value = 14; b2.Q.value = 10; b1.frequency.value = 1150; b2.frequency.value = 1750; gs.gain.value = 0;
+  sq.connect(b1).connect(gs); sq.connect(b2).connect(gs); gs.connect(sfxGain);
+  // sable et gravier qui giclent hors de la route
+  const gr = loopSrc(brownBuf), gl = AC.createBiquadFilter(), gg = AC.createGain(); gl.type = 'bandpass'; gl.frequency.value = 700; gl.Q.value = 0.6; gg.gain.value = 0; gr.connect(gl).connect(gg).connect(sfxGain);
+  const gh = loopSrc(noiseBuf), ghf = AC.createBiquadFilter(), ghg = AC.createGain(); ghf.type = 'highpass'; ghf.frequency.value = 3500; ghg.gain.value = 0; gh.connect(ghf).connect(ghg).connect(sfxGain);
+  SND.skid = { b1, b2, gs, gg, ghg, ph: 0 };
+  // moteur de l'ennemi le plus proche
+  const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0;
+  o.connect(f); o2.connect(f); const p = AC.createStereoPanner ? AC.createStereoPanner() : null; f.connect(g); if (p) g.connect(p).connect(sfxGain); else g.connect(sfxGain); o.start(); o2.start();
+  SND.foeEng = { o, o2, f, g, p };
+  // sifflement de rotation du minigun
+  const w = AC.createOscillator(), wg = AC.createGain(); w.type = 'sawtooth'; w.frequency.value = 400; wg.gain.value = 0; const wf = AC.createBiquadFilter(); wf.type = 'bandpass'; wf.Q.value = 4; wf.frequency.value = 1400; w.connect(wf).connect(wg).connect(sfxGain); w.start();
+  SND.whine = { w, wg, wf, spin: 0 };
+}
+function onRoad(x, z) {
+  const cz = (RZ0 + RZ1) / 2, hx = RX - RC, hz = (RZ1 - RZ0) / 2 - RC, qx = Math.abs(x) - hx, qz = Math.abs(z - cz) - hz;
+  const sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - RC; return Math.abs(sd) < RW / 2 + 1 || Math.hypot(x, z - 20) < 34;
+}
+function audioUpdate(dt) {
+  if (!AC) return; initLoops(); const t = AC.currentTime, on = state === 'race' && !muted && player && !player.dead;
+  updateRocketLoops(dt);
+  // glisse latérale du joueur
+  const sk = SND.skid; let slip = 0, sp = 0;
+  if (on && !player.air) { const f = fwdOf(player); sp = Math.hypot(player.vx, player.vz); const lat = Math.abs(player.vx * f.z - player.vz * f.x); slip = clamp((lat - 3.5) / 9, 0, 1); if (player.drift) slip = Math.max(slip, 0.55 + 0.45 * Math.min(1, sp / 30)); if (player.fwd > 8 && keysBrake()) slip = Math.max(slip, 0.6); }
+  const road = on && onRoad(player.x, player.z) || (on && player.y > 1.5);
+  sk.ph += dt * (7 + Math.random() * 6); const wob = Math.sin(sk.ph) * 90 + (Math.random() - 0.5) * 60;
+  sk.b1.frequency.setTargetAtTime(1100 + slip * 250 + wob, t, 0.02); sk.b2.frequency.setTargetAtTime(1700 + slip * 300 - wob, t, 0.02);
+  sk.gs.gain.setTargetAtTime(road ? slip * 0.9 : slip * 0.25, t, 0.05);
+  sk.gg.gain.setTargetAtTime(on && !player.air && !road ? (slip * 0.7 + Math.min(1, sp / 40) * 0.12) : 0, t, 0.06);
+  sk.ghg.gain.setTargetAtTime(on && !player.air && !road ? slip * 0.12 : 0, t, 0.06);
+  // moteur ennemi le plus proche : il rugit quand il te fonce dessus
+  const fe = SND.foeEng; let best = null, bd = 1e9;
+  if (on) for (const k of karts) { if (k.isPlayer || k.dead) continue; const d = Math.hypot(k.x - camPos.x, k.z - camPos.z); if (d < bd) { bd = d; best = k; } }
+  if (best && bd < 70) { const v = Math.hypot(best.vx, best.vz), base = 34 + v * 1.6 + (best.boostT > 0 ? 20 : 0); fe.o.frequency.setTargetAtTime(base, t, 0.05); fe.o2.frequency.setTargetAtTime(base * 0.5, t, 0.05); fe.f.frequency.setTargetAtTime(380 + v * 22, t, 0.05);
+    fe.g.gain.setTargetAtTime(0.07 / (1 + Math.pow(bd / 14, 1.6)), t, 0.08);
+    if (fe.p) { let fx = camLook.x - camPos.x, fz = camLook.z - camPos.z; const fl = Math.hypot(fx, fz) || 1; fe.p.pan.setTargetAtTime(clamp(((best.x - camPos.x) * -fz / fl + (best.z - camPos.z) * fx / fl) / (bd || 1), -1, 1) * 0.8, t, 0.05); } }
+  else fe.g.gain.setTargetAtTime(0, t, 0.1);
+  // minigun
+  const wh = SND.whine, firing = on && player.mini > 0 && performance.now() - SND.lastMG < 140;
+  wh.spin += ((firing ? 1 : 0) - wh.spin) * Math.min(1, dt * (firing ? 6 : 2.5));
+  wh.w.frequency.setTargetAtTime(150 + wh.spin * 520, t, 0.03); wh.wf.frequency.setTargetAtTime(500 + wh.spin * 1500, t, 0.03); wh.wg.gain.setTargetAtTime(on && player.mini > 0 ? wh.spin * 0.05 : 0, t, 0.05);
+}
+const keysBrake = () => !!(keys.ArrowDown || keys.KeyS || (touch && touch.brake));
 /* =====================================================================
    MUSIQUE DE L'ARÈNE 1 : « L'ÎLE DU DICTATEUR »
    Pastiche original d'une BO d'action 1985 : steel drums, flûte de pan,
@@ -2458,7 +2670,7 @@ $('loading').remove();
 requestAnimationFrame(loop);
 if (location.hash === '#debug') window.RC = {
   get karts() { return karts; }, get player() { return player; }, get state() { return state; }, get matchT() { return matchT; }, get mobs() { return MOBS; }, keys, touch,
-  go, openSelect, setT(t) { T = t; }, special: () => special(player), useWeapon: () => useWeapon(player), showResults, hero(id) { CHOSEN = id; }, get rockets() { return rockets; },
+  go, openSelect, setT(t) { T = t; }, special: () => special(player), useWeapon: () => useWeapon(player), showResults, hero(id) { CHOSEN = id; }, dbgSkid: () => SND.skid && [SND.skid.gs.gain.value.toFixed(3), SND.skid.gg.gain.value.toFixed(3), onRoad(player.x, player.z)], get rockets() { return rockets; },
   tp(x, z, a, y) { player.x = x; player.z = z; player.y = groundAt(x, z, y || 0); if (a !== undefined) player.a = a; player.vx = player.vz = 0; },
   step(n) { for (let i = 0; i < n; i++) update(STEP); },
   give(t, n) { player.inv2[t] = n; player.sel = t; },
