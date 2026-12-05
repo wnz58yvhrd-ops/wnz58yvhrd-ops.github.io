@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Vidéo-club Rated M – ma collection</title>
+<title>Vidéo-club Rated M – films &amp; jeux</title>
 <meta name="theme-color" content="#0a0a12">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@600;700;800&family=Caveat+Brush&display=swap">
@@ -120,57 +120,89 @@ ol.steps li{margin:4px 0}
 code{background:#0e0e18;padding:1px 5px;border-radius:4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#000;border:1px solid var(--neon);box-shadow:0 0 18px rgba(255,42,109,.5);
   padding:10px 16px;border-radius:10px;z-index:50;font-weight:600}
+/* onglets films / jeux */
+.tabs{display:flex;justify-content:center;gap:10px;margin:16px 0 4px}
+.tab{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:10px 22px;font:800 18px "Barlow Condensed",sans-serif;
+  text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.tab[aria-selected="true"]{color:#fff;border-color:var(--neon);box-shadow:0 0 14px rgba(255,42,109,.45),inset 0 0 10px rgba(255,42,109,.25)}
+.tab.games[aria-selected="true"]{border-color:var(--cyan);box-shadow:0 0 14px rgba(5,217,232,.45),inset 0 0 10px rgba(5,217,232,.25)}
+body.games .filters{grid-template-columns:2fr repeat(6,1fr)}
+@media (max-width:860px){body.games .filters{grid-template-columns:1fr 1fr}}
+.case.ps5{background:#fff;color:#0b3a8c}
+.case.ps4{background:#0b3a8c}
+.case.xsx{background:#107c10}
+.case.xone{background:#0e5c0e}
+.case.switch2{background:#e60012;border-bottom:2px solid #000}
+.case.switch{background:#e60012}
+.case.pc{background:#333}
+.case.retro{background:linear-gradient(90deg,#6d2fb3,#e8141c)}
+.prog{position:absolute;left:6px;top:26px;background:rgba(0,0,0,.78);font-size:11px;font-weight:700;padding:2px 6px;border-radius:4px}
+.prog.done{color:#7dff9a}.prog.plat{color:var(--gold)}.prog.playing{color:var(--cyan)}.prog.drop{color:#ff8a8a}
+.cover-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.cover-btns label{margin:0;cursor:pointer;text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)}
 </style>
 </head>
 <body>
 <header>
   <h1 class="sign">Rated M <span>Vidéo</span></h1>
-  <p class="tagline">Ma collection Blu-ray &amp; 4K, notée par Mathieu</p>
+  <p class="tagline" id="tagline">Ma collection, notée par Mathieu</p>
 </header>
 
 <main>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-films" data-mode="films">🎬 Films</button>
+    <button class="tab games" role="tab" id="tab-games" data-mode="games">🎮 Jeux vidéo</button>
+  </div>
   <div class="bar">
-    <button class="btn primary" id="add">+ Ajouter un film</button>
+    <button class="btn primary" id="add">+ Ajouter</button>
     <button class="btn" id="open-io">Sauvegarde / import</button>
-    <button class="btn" id="open-settings">Réglages TMDB</button>
+    <button class="btn" id="open-settings">Réglages des jaquettes</button>
   </div>
 
   <section class="stats" id="stats" aria-label="Statistiques"></section>
 
   <section class="filters" aria-label="Filtres">
-    <div class="q"><label for="f-q">Chercher</label><input id="f-q" type="search" placeholder="Titre, réalisateur, éditeur…"></div>
+    <div class="q"><label for="f-q">Chercher</label><input id="f-q" type="search"></div>
     <div><label for="f-status">Statut</label>
       <select id="f-status"><option value="">Tous</option><option value="owned">Dans ma collec</option><option value="wish">Wishlist</option><option value="lent">Prêtés</option></select></div>
-    <div><label for="f-format">Format</label><select id="f-format"></select></div>
+    <div><label for="f-format" id="f-format-l">Format</label><select id="f-format"></select></div>
     <div><label for="f-edition">Édition</label><select id="f-edition"></select></div>
+    <div data-only="games"><label for="f-progress">Progression</label><select id="f-progress"></select></div>
     <div><label for="f-rating">Note mini</label>
       <select id="f-rating"><option value="0">Toutes</option><option value="-1">Pas encore noté</option><option value="3">3★ et +</option><option value="3.5">3,5★ et +</option><option value="4">4★ et +</option><option value="4.5">4,5★ et +</option><option value="5">5★</option></select></div>
     <div><label for="f-sort">Trier par</label>
-      <select id="f-sort"><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="rating">Note</option><option value="year">Année</option><option value="price">Prix</option></select></div>
+      <select id="f-sort"><option value="recent">Ajout récent</option><option value="title">Titre</option><option value="rating">Note</option><option value="year">Année</option><option value="price">Prix</option><option value="hours" data-only="games">Temps de jeu</option></select></div>
   </section>
 
   <p class="count" id="count"></p>
-  <section class="shelf" id="shelf" aria-label="Films"></section>
-  <div class="empty" id="empty" hidden><b>L'étagère est vide !</b>Clique sur « Ajouter un film » pour ranger ta première galette.</div>
+  <section class="shelf" id="shelf" aria-label="Étagère"></section>
+  <div class="empty" id="empty" hidden><b>L'étagère est vide !</b><span id="empty-t"></span></div>
 </main>
 
-<!-- Fiche d'un film -->
+<!-- Fiche -->
 <dialog id="dlg-film">
   <form method="dialog" id="film-form">
-    <div class="dlg-h"><h2 id="film-h">Ajouter un film</h2><button class="btn small ghost" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-h"><h2 id="film-h">Ajouter</h2><button class="btn small ghost" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-b">
       <div id="tmdb-box">
-        <label for="tmdb-q">Recherche TMDB (jaquette et infos automatiques)</label>
-        <div class="row"><input id="tmdb-q" placeholder="Ex. : Aliens, The Thing, Mad Max…"><button type="button" class="btn" id="tmdb-go">Chercher</button></div>
+        <label for="tmdb-q" id="tmdb-l">Recherche (jaquette et infos automatiques)</label>
+        <div class="row"><input id="tmdb-q"><button type="button" class="btn" id="tmdb-go">Chercher</button></div>
         <p class="hint" id="tmdb-hint"></p>
         <div class="results" id="tmdb-res"></div>
       </div>
 
       <div class="edit-top" style="margin-top:14px">
-        <div class="jacket" id="e-jacket"></div>
+        <div>
+          <div class="jacket" id="e-jacket"></div>
+          <div class="cover-btns">
+            <label class="btn small" for="e-cover">📷 Photo</label>
+            <input type="file" id="e-cover" accept="image/*" hidden>
+            <button type="button" class="btn small" id="e-cover-x">Retirer</button>
+          </div>
+        </div>
         <div class="grid" style="align-content:start">
           <div class="full"><label for="e-title">Titre</label><input id="e-title" required maxlength="80"></div>
-          <div><label for="e-director">Réalisateur</label><input id="e-director"></div>
+          <div><label for="e-director" id="e-director-l">Réalisateur</label><input id="e-director"></div>
           <div><label for="e-year">Année</label><input id="e-year" inputmode="numeric" maxlength="4"></div>
         </div>
       </div>
@@ -179,19 +211,23 @@ code{background:#0e0e18;padding:1px 5px;border-radius:4px}
         <div class="section">Ma collection</div>
         <div class="full"><label>Statut</label><div class="seg" id="e-status"></div></div>
         <div class="full" id="lent-wrap" hidden><label for="e-lent">Prêté à</label><input id="e-lent" placeholder="Nom de la personne"></div>
-        <div class="full"><label>Format</label><div class="seg" id="e-format"></div></div>
+        <div class="full"><label id="e-format-l">Format</label><div class="seg" id="e-format"></div></div>
+        <div class="full" data-only="games"><label>Support</label><div class="seg" id="e-support"></div></div>
         <div class="full"><label>Édition</label><div class="seg" id="e-edition"></div></div>
-        <div><label for="e-publisher">Éditeur</label><input id="e-publisher" list="publishers" placeholder="Ex. : Carlotta, ESC, Le Chat qui fume…"></div>
+        <div><label for="e-publisher">Éditeur</label><input id="e-publisher" list="publishers"></div>
         <div><label for="e-price">Prix payé (€)</label><input id="e-price" inputmode="decimal" placeholder="0,00"></div>
         <div><label for="e-date">Date d'achat</label><input id="e-date" type="date"></div>
         <div><label for="e-shop">Acheté où</label><input id="e-shop" placeholder="Boutique, brocante, en ligne…"></div>
 
+        <div class="section" data-only="games">Ma partie</div>
+        <div class="full" data-only="games"><label>Progression</label><div class="seg" id="e-progress"></div></div>
+        <div data-only="games"><label for="e-hours">Heures de jeu</label><input id="e-hours" inputmode="decimal" placeholder="0"></div>
+
         <div class="section">Mon avis</div>
         <div class="full"><label>Note</label><div class="rate" id="e-rate"></div></div>
-        <div class="full"><label for="e-tag">Étiquette</label>
-          <select id="e-tag"><option value="none">Aucune</option><option value="coeur">Coup de cœur</option><option value="doudou">Film doudou</option><option value="nanar">Nanar culte</option><option value="avoir">À voir absolument</option><option value="horreur">Horreur</option><option value="action">Action</option></select></div>
-        <div class="full"><label for="e-quote">Mon avis en une phrase</label><textarea id="e-quote" maxlength="200" placeholder="Ce que tu dirais au comptoir du vidéo-club…"></textarea></div>
-        <div class="full"><label for="e-notes">Notes perso (bonus, image, son…)</label><textarea id="e-notes" maxlength="600"></textarea></div>
+        <div class="full"><label for="e-tag">Étiquette</label><select id="e-tag"></select></div>
+        <div class="full"><label for="e-quote">Mon avis en une phrase</label><textarea id="e-quote" maxlength="200"></textarea></div>
+        <div class="full"><label for="e-notes" id="e-notes-l">Notes perso</label><textarea id="e-notes" maxlength="600"></textarea></div>
       </div>
       <p class="msg" id="film-msg"></p>
     </div>
@@ -211,19 +247,27 @@ code{background:#0e0e18;padding:1px 5px;border-radius:4px}
 <!-- Réglages -->
 <dialog id="dlg-settings">
   <form method="dialog">
-    <div class="dlg-h"><h2>Réglages TMDB</h2><button class="btn small ghost" value="cancel" aria-label="Fermer">✕</button></div>
+    <div class="dlg-h"><h2>Réglages des jaquettes</h2><button class="btn small ghost" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-b">
-      <p>TMDB fournit les jaquettes, l'année et le réalisateur. La clé est gratuite et reste uniquement sur cet appareil.</p>
+      <p>Les clés sont gratuites et restent uniquement sur cet appareil. Sans clé, tu peux toujours remplir à la main et prendre la jaquette en photo.</p>
+      <div class="section" style="margin-top:6px">🎬 Films : TMDB</div>
       <ol class="steps">
-        <li>Crée un compte sur <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener" style="color:var(--cyan)">themoviedb.org</a>.</li>
-        <li>Va dans <b>Paramètres → API</b>, demande une clé « Developer » (usage personnel).</li>
-        <li>Copie la <b>Clé d'API</b> (32 caractères) ou le <b>Jeton d'accès en lecture</b> (long, commence par <code>eyJ</code>), puis colle-le ici.</li>
+        <li>Compte sur <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener" style="color:var(--cyan)">themoviedb.org</a>, puis <b>Paramètres → API</b>.</li>
+        <li>Colle la <b>Clé d'API</b> ou le <b>Jeton d'accès en lecture</b> (commence par <code>eyJ</code>).</li>
       </ol>
       <label for="s-key">Clé TMDB</label>
       <div class="row"><input id="s-key" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="s-test">Tester</button></div>
       <p class="msg" id="s-msg"></p>
+      <div class="section">🎮 Jeux vidéo : RAWG</div>
+      <ol class="steps">
+        <li>Compte sur <a href="https://rawg.io/signup" target="_blank" rel="noopener" style="color:var(--cyan)">rawg.io</a>, puis va sur <a href="https://rawg.io/apidocs" target="_blank" rel="noopener" style="color:var(--cyan)">rawg.io/apidocs</a> → <b>Get API Key</b>.</li>
+        <li>Remplis le petit formulaire (usage perso), puis copie la clé (32 caractères).</li>
+      </ol>
+      <label for="s-rawg">Clé RAWG</label>
+      <div class="row"><input id="s-rawg" autocomplete="off" spellcheck="false"><button type="button" class="btn" id="s-rawg-test">Tester</button></div>
+      <p class="msg" id="s-rawg-msg"></p>
     </div>
-    <div class="dlg-f"><button type="button" class="btn danger" id="s-clear">Effacer la clé</button><button type="button" class="btn primary" id="s-save">Enregistrer</button></div>
+    <div class="dlg-f"><button type="button" class="btn danger" id="s-clear">Effacer les clés</button><button type="button" class="btn primary" id="s-save">Enregistrer</button></div>
   </form>
 </dialog>
 
@@ -232,46 +276,69 @@ code{background:#0e0e18;padding:1px 5px;border-radius:4px}
   <form method="dialog">
     <div class="dlg-h"><h2>Sauvegarde / import</h2><button class="btn small ghost" value="cancel" aria-label="Fermer">✕</button></div>
     <div class="dlg-b">
-      <p>Ta collection est enregistrée dans ce navigateur. Fais une sauvegarde de temps en temps, et utilise-la pour passer ta collec du PC au téléphone.</p>
+      <p>Ta collection (films et jeux) est enregistrée dans ce navigateur. Fais une sauvegarde de temps en temps, et utilise-la pour passer ta collec du PC au téléphone.</p>
       <div class="bar" style="justify-content:flex-start">
-        <button type="button" class="btn primary" id="io-json">Télécharger la sauvegarde (.json)</button>
-        <button type="button" class="btn" id="io-csv">Exporter en tableur (.csv)</button>
+        <button type="button" class="btn primary" id="io-json">Télécharger la sauvegarde complète (.json)</button>
+        <button type="button" class="btn" id="io-csv">Exporter cette étagère en tableur (.csv)</button>
       </div>
       <label for="io-file" style="margin-top:14px">Restaurer / importer</label>
       <input type="file" id="io-file" accept=".json,.csv,application/json,text/csv">
-      <p class="hint">Accepte une sauvegarde .json de cette appli, ou un .csv (par exemple l'export de la Bibliothèque des Fiches vidéo-club). Les films déjà présents (même titre et même année) ne sont pas dupliqués.</p>
+      <p class="hint" id="io-hint"></p>
       <p class="msg" id="io-msg"></p>
     </div>
   </form>
 </dialog>
 
-<datalist id="publishers">
-  <option>Carlotta</option><option>ESC Éditions</option><option>Le Chat qui fume</option><option>Rimini Éditions</option><option>Elephant Films</option>
-  <option>Wild Side</option><option>Studiocanal</option><option>Universal</option><option>Warner Bros.</option><option>Sony Pictures</option>
-  <option>Paramount</option><option>Disney</option><option>Metropolitan</option><option>Arrow Video</option><option>Criterion</option><option>88 Films</option><option>Shout! Factory</option><option>Koch Media</option>
-</datalist>
+<datalist id="publishers"></datalist>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const KEY_DATA = 'ratedm-videoclub-films', KEY_TMDB = 'ratedm-videoclub-tmdb';
-const FORMATS = {uhd:'4K UHD', br:'Blu-ray', d3:'Blu-ray 3D', combo:'Combo 4K + BR', dvd:'DVD'};
-const CASE_LABEL = {uhd:'4K ULTRA HD', br:'BLU-RAY', d3:'BLU-RAY 3D', combo:'4K + BLU-RAY', dvd:'DVD'};
-const EDITIONS = {simple:'Simple', steelbook:'Steelbook', collector:'Collector', mediabook:'Mediabook', coffret:'Coffret'};
+const KEY_TMDB = 'ratedm-videoclub-tmdb', KEY_RAWG = 'ratedm-videoclub-rawg', KEY_MODE = 'ratedm-videoclub-mode';
 const STATUS = {owned:'Dans ma collec', wish:'Wishlist', lent:'Prêté'};
-const TAGS = {coeur:'Coup de cœur', doudou:'Film doudou', nanar:'Nanar culte', avoir:'À voir absolument', horreur:'Horreur', action:'Action', none:''};
+const MODES = {
+  films:{
+    key:'ratedm-videoclub-films', one:'film', many:'films', un:'un film', tagline:'Ma collection Blu-ray & 4K, notée par Mathieu',
+    formats:{uhd:'4K UHD', br:'Blu-ray', d3:'Blu-ray 3D', combo:'Combo 4K + BR', dvd:'DVD'},
+    caseLabel:{uhd:'4K ULTRA HD', br:'BLU-RAY', d3:'BLU-RAY 3D', combo:'4K + BLU-RAY', dvd:'DVD'},
+    editions:{simple:'Simple', steelbook:'Steelbook', collector:'Collector', mediabook:'Mediabook', coffret:'Coffret'},
+    tags:{none:'Aucune', coeur:'Coup de cœur', doudou:'Film doudou', nanar:'Nanar culte', avoir:'À voir absolument', horreur:'Horreur', action:'Action'},
+    defFormat:'uhd', fmtLabel:'Format', who:'Réalisateur', searchLabel:'Recherche TMDB (jaquette et infos automatiques)', searchPh:'Ex. : Aliens, The Thing, Mad Max…',
+    pubPh:'Ex. : Carlotta, ESC, Le Chat qui fume…', quotePh:'Ce que tu dirais au comptoir du vidéo-club…', notesLabel:'Notes perso (bonus, image, son…)',
+    qPh:'Titre, réalisateur, éditeur…', empty:'Clique sur « + Ajouter » pour ranger ta première galette.',
+    publishers:['Carlotta','ESC Éditions','Le Chat qui fume','Rimini Éditions','Elephant Films','Wild Side','Studiocanal','Universal','Warner Bros.','Sony Pictures','Paramount','Disney','Metropolitan','Arrow Video','Criterion','88 Films','Shout! Factory','Koch Media']
+  },
+  games:{
+    key:'ratedm-videoclub-games', one:'jeu', many:'jeux', un:'un jeu', tagline:'Ma ludothèque, notée par Mathieu',
+    formats:{ps5:'PS5', ps4:'PS4', xsx:'Xbox Series', xone:'Xbox One', switch2:'Switch 2', switch:'Switch', pc:'PC', retro:'Rétro'},
+    caseLabel:{ps5:'PS5', ps4:'PS4', xsx:'XBOX SERIES X|S', xone:'XBOX ONE', switch2:'NINTENDO SWITCH 2', switch:'NINTENDO SWITCH', pc:'PC', retro:'RÉTRO'},
+    editions:{standard:'Standard', collector:'Collector', steelbook:'Steelbook', limited:'Tirage limité', goty:'GOTY / Complète'},
+    tags:{none:'Aucune', coeur:'Coup de cœur', culte:'Culte', pepite:'Pépite cachée', avoir:'À faire absolument', horreur:'Horreur', action:'Action', arcade:'Arcade', course:'Course', sport:'Sport', aventure:'Aventure'},
+    defFormat:'ps5', fmtLabel:'Plateforme', who:'Studio', searchLabel:'Recherche RAWG (jaquette et infos automatiques)', searchPh:'Ex. : Resident Evil 4, Gran Turismo 7, Uncharted…',
+    pubPh:'Ex. : Capcom, Sony, Nintendo…', quotePh:'Ce que tu dirais à la sortie de la borne d\'arcade…', notesLabel:'Notes perso (trophées, DLC, difficulté…)',
+    qPh:'Titre, studio, éditeur…', empty:'Clique sur « + Ajouter » pour ranger ton premier jeu.',
+    publishers:['Sony Interactive Entertainment','Nintendo','Microsoft','Capcom','Square Enix','Ubisoft','Electronic Arts','Bandai Namco','Konami','SEGA','Activision','Take-Two / Rockstar','Bethesda','Warner Bros. Games','Limited Run Games','Pix\'n Love','Red Art Games','Just For Games']
+  }
+};
+const SUPPORT = {physique:'Physique', demat:'Dématérialisé'};
+const PROGRESS = {todo:'Pas commencé', playing:'En cours', done:'Terminé', plat:'Platiné / 100 %', drop:'Abandonné'};
+let mode = 'films';
+try{ if(MODES[localStorage.getItem(KEY_MODE)]) mode = localStorage.getItem(KEY_MODE); }catch(e){}
+const M = () => MODES[mode];
 
 /* ---------- stockage ---------- */
-let films = [];
-function load(){ try{ films = JSON.parse(localStorage.getItem(KEY_DATA) || '[]'); if(!Array.isArray(films)) films = []; }catch(e){ films = []; } }
-function save(){ try{ localStorage.setItem(KEY_DATA, JSON.stringify(films)); return true; }catch(e){ toast('Impossible d\'enregistrer (stockage plein ?)'); return false; } }
-function getKey(){ try{ return localStorage.getItem(KEY_TMDB) || ''; }catch(e){ return ''; } }
+const data = {films:[], games:[]};
+function loadAll(){ for(const m in MODES){ try{ const v = JSON.parse(localStorage.getItem(MODES[m].key) || '[]'); data[m] = Array.isArray(v) ? v : []; }catch(e){ data[m] = []; } } }
+function save(m = mode){ try{ localStorage.setItem(MODES[m].key, JSON.stringify(data[m])); return true; }catch(e){ toast('Impossible d\'enregistrer : stockage plein (trop de photos ?)'); return false; } }
+const items = () => data[mode];
+function getKey(k = KEY_TMDB){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
 /* ---------- utilitaires ---------- */
 function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function money(n){ return (n || 0).toLocaleString('fr-FR', {style:'currency', currency:'EUR'}); }
-function parsePrice(s){ const n = parseFloat(String(s || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+function parseNum(s){ const n = parseFloat(String(s || '').replace(/\s/g, '').replace(',', '.')); return isFinite(n) ? Math.round(n * 100) / 100 : null; }
+function plural(n, m = M()){ return n + ' ' + (n > 1 ? m.many : m.one); }
 function starsHtml(r){
   if(!r) return '<span class="stars"><span class="off">☆☆☆☆☆</span></span>';
   let h = '';
@@ -286,86 +353,110 @@ function download(name, text, type){
   document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 function jacketHtml(f){
+  const m = M();
   const img = f.poster ? '<img src="' + esc(f.poster) + '" alt="" loading="lazy">' : '<div class="noposter">' + esc(f.title || '?') + '</div>';
-  const cs = f.format ? '<div class="case ' + f.format + '">' + CASE_LABEL[f.format] + '</div>' : '';
+  const cs = f.format && m.caseLabel[f.format] ? '<div class="case ' + f.format + '">' + m.caseLabel[f.format] + '</div>' : '';
   let st = '';
   if(f.status === 'wish') st = '<div class="sticker wish">Wishlist</div>';
   else if(f.status === 'lent') st = '<div class="sticker lent">Prêté' + (f.lentTo ? ' à ' + esc(f.lentTo) : '') + '</div>';
-  else if(f.tag && f.tag !== 'none') st = '<div class="sticker">' + esc(TAGS[f.tag]) + '</div>';
-  const ed = f.edition && f.edition !== 'simple' ? '<div class="ed">' + EDITIONS[f.edition] + '</div>' : '';
-  return img + cs + st + ed;
+  else if(f.tag && f.tag !== 'none' && m.tags[f.tag]) st = '<div class="sticker">' + esc(m.tags[f.tag]) + '</div>';
+  const edTxt = [f.edition && m.editions[f.edition] && !['simple', 'standard'].includes(f.edition) ? m.editions[f.edition] : '', mode === 'games' && f.support === 'demat' ? 'Démat' : ''].filter(Boolean).join(' · ');
+  const ed = edTxt ? '<div class="ed">' + edTxt + '</div>' : '';
+  const pg = mode === 'games' && f.status !== 'wish' && f.progress && f.progress !== 'todo' ? '<div class="prog ' + f.progress + '">' + PROGRESS[f.progress] + '</div>' : '';
+  return img + cs + pg + st + ed;
 }
+function fillSelect(sel, map, all){ sel.innerHTML = (all ? '<option value="">' + all + '</option>' : '') + Object.entries(map).map(([k, v]) => '<option value="' + k + '">' + esc(v) + '</option>').join(''); }
+
+/* ---------- changement d'onglet ---------- */
+function setMode(m){
+  mode = m; try{ localStorage.setItem(KEY_MODE, m); }catch(e){}
+  const c = M();
+  document.body.classList.toggle('games', m === 'games');
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.mode === m));
+  document.querySelectorAll('[data-only]').forEach(el => el.hidden = el.dataset.only !== m);
+  $('tagline').textContent = c.tagline;
+  $('f-format-l').textContent = c.fmtLabel;
+  fillSelect($('f-format'), c.formats, 'Toutes'); fillSelect($('f-edition'), c.editions, 'Toutes'); fillSelect($('f-progress'), PROGRESS, 'Toutes');
+  if($('f-sort').value === 'hours' && m !== 'games') $('f-sort').value = 'recent';
+  $('f-q').placeholder = c.qPh; $('empty-t').textContent = c.empty;
+  $('publishers').innerHTML = c.publishers.map(p => '<option>' + esc(p) + '</option>').join('');
+  render();
+}
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => setMode(t.dataset.mode));
 
 /* ---------- affichage ---------- */
-function fillSelect(sel, map, all){ sel.innerHTML = '<option value="">' + all + '</option>' + Object.entries(map).map(([k, v]) => '<option value="' + k + '">' + v + '</option>').join(''); }
-fillSelect($('f-format'), FORMATS, 'Tous');
-fillSelect($('f-edition'), EDITIONS, 'Toutes');
-
 function renderStats(){
-  const own = films.filter(f => f.status !== 'wish');
-  const rated = films.filter(f => f.rating > 0);
+  const c = M(), all = items();
+  const own = all.filter(f => f.status !== 'wish');
+  const rated = all.filter(f => f.rating > 0);
   const value = own.reduce((s, f) => s + (f.price || 0), 0);
   const avg = rated.length ? rated.reduce((s, f) => s + f.rating, 0) / rated.length : 0;
-  const byFmt = Object.keys(FORMATS).map(k => [k, own.filter(f => f.format === k).length]).filter(x => x[1]);
-  const steel = own.filter(f => f.edition === 'steelbook').length;
-  const lent = films.filter(f => f.status === 'lent').length;
-  const wish = films.length - own.length;
+  const byFmt = Object.keys(c.formats).map(k => [k, own.filter(f => f.format === k).length]).filter(x => x[1]);
+  const wish = all.length - own.length;
+  let last;
+  if(mode === 'games'){
+    const done = own.filter(f => f.progress === 'done' || f.progress === 'plat').length, playing = own.filter(f => f.progress === 'playing').length;
+    const pile = own.filter(f => !f.progress || f.progress === 'todo').length, hours = own.reduce((s, f) => s + (f.hours || 0), 0);
+    last = '<div class="stat"><small>Terminés · En cours · Pile à faire</small><b>' + done + ' · ' + playing + ' · ' + pile + '</b><div class="hint">' +
+      (hours ? Math.round(hours) + ' h de jeu au compteur' : '') + (wish ? (hours ? ' · ' : '') + wish + ' en wishlist' : '') + '</div></div>';
+  } else {
+    const steel = own.filter(f => f.edition === 'steelbook').length, lent = all.filter(f => f.status === 'lent').length;
+    last = '<div class="stat"><small>Steelbooks · Prêtés · Wishlist</small><b>' + steel + ' · ' + lent + ' · ' + wish + '</b></div>';
+  }
   $('stats').innerHTML =
-    '<div class="stat"><small>Films dans ma collec</small><b>' + own.length + '</b><div class="chips">' + (byFmt.map(([k, n]) => '<span class="hint">' + FORMATS[k] + ' : ' + n + '</span>').join(' · ') || '<span class="hint">—</span>') + '</div></div>' +
+    '<div class="stat"><small>' + c.many + ' dans ma collec</small><b>' + own.length + '</b><div class="chips">' + (byFmt.map(([k, n]) => '<span class="hint">' + c.formats[k] + ' : ' + n + '</span>').join(' · ') || '<span class="hint">—</span>') + '</div></div>' +
     '<div class="stat"><small>Valeur de la collec</small><b>' + money(value) + '</b><div class="hint">' + (own.length ? 'soit ' + money(value / own.length) + ' en moyenne' : '') + '</div></div>' +
-    '<div class="stat"><small>Note moyenne</small><b>' + (avg ? avg.toFixed(1).replace('.', ',') + '★' : '—') + '</b><div class="hint">' + rated.length + ' film' + (rated.length > 1 ? 's' : '') + ' noté' + (rated.length > 1 ? 's' : '') + '</div></div>' +
-    '<div class="stat"><small>Steelbooks · Prêtés · Wishlist</small><b>' + steel + ' · ' + lent + ' · ' + wish + '</b></div>';
+    '<div class="stat"><small>Note moyenne</small><b>' + (avg ? avg.toFixed(1).replace('.', ',') + '★' : '—') + '</b><div class="hint">' + rated.length + ' noté' + (rated.length > 1 ? 's' : '') + '</div></div>' + last;
 }
-
 function filtered(){
   const q = $('f-q').value.trim().toLowerCase(), st = $('f-status').value, fm = $('f-format').value, ed = $('f-edition').value;
-  const rmin = parseFloat($('f-rating').value), sort = $('f-sort').value;
-  let list = films.filter(f => {
+  const pg = mode === 'games' ? $('f-progress').value : '', rmin = parseFloat($('f-rating').value), sort = $('f-sort').value;
+  const list = items().filter(f => {
     if(st && f.status !== st) return false;
     if(fm && f.format !== fm) return false;
     if(ed && f.edition !== ed) return false;
+    if(pg && (f.progress || 'todo') !== pg) return false;
     if(rmin === -1 && f.rating > 0) return false;
     if(rmin > 0 && !(f.rating >= rmin)) return false;
-    if(q && ![f.title, f.director, f.publisher, f.year, f.quote, f.lentTo].join(' ').toLowerCase().includes(q)) return false;
+    if(q && ![f.title, f.director, f.publisher, f.year, f.quote, f.lentTo, (f.genres || []).join(' ')].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
+  const byTitle = (a, b) => (a.title || '').localeCompare(b.title || '', 'fr', {sensitivity:'base'});
   const cmp = {
-    recent:(a, b) => (b.added || 0) - (a.added || 0),
-    title:(a, b) => (a.title || '').localeCompare(b.title || '', 'fr', {sensitivity:'base'}),
-    rating:(a, b) => (b.rating || 0) - (a.rating || 0) || (a.title || '').localeCompare(b.title || '', 'fr'),
+    recent:(a, b) => (b.added || 0) - (a.added || 0), title:byTitle,
+    rating:(a, b) => (b.rating || 0) - (a.rating || 0) || byTitle(a, b),
     year:(a, b) => (parseInt(b.year) || 0) - (parseInt(a.year) || 0),
-    price:(a, b) => (b.price || 0) - (a.price || 0)
-  }[sort];
+    price:(a, b) => (b.price || 0) - (a.price || 0),
+    hours:(a, b) => (b.hours || 0) - (a.hours || 0)
+  }[sort] || byTitle;
   return list.sort(cmp);
 }
-
 function render(){
   renderStats();
-  const list = filtered();
-  $('empty').hidden = films.length > 0;
-  $('count').textContent = films.length ? list.length + ' film' + (list.length > 1 ? 's' : '') + (list.length !== films.length ? ' sur ' + films.length : '') : '';
+  const list = filtered(), all = items();
+  $('empty').hidden = all.length > 0;
+  $('count').textContent = all.length ? plural(list.length) + (list.length !== all.length ? ' sur ' + all.length : '') : '';
   $('shelf').innerHTML = list.map(f =>
     '<button class="film" data-id="' + f.id + '"><div class="jacket">' + jacketHtml(f) + '</div>' +
     '<div class="t">' + esc(f.title) + '</div>' +
-    '<div class="m">' + esc([f.director, f.year].filter(Boolean).join(' · ')) + '</div>' + starsHtml(f.rating) + '</button>').join('');
+    '<div class="m">' + esc([f.director, f.year, mode === 'games' && f.hours ? f.hours + ' h' : ''].filter(Boolean).join(' · ')) + '</div>' + starsHtml(f.rating) + '</button>').join('');
 }
 $('shelf').addEventListener('click', e => { const b = e.target.closest('.film'); if(b) openFilm(b.dataset.id); });
-['f-q', 'f-status', 'f-format', 'f-edition', 'f-rating', 'f-sort'].forEach(id => $(id).addEventListener('input', render));
+['f-q', 'f-status', 'f-format', 'f-edition', 'f-progress', 'f-rating', 'f-sort'].forEach(id => $(id).addEventListener('input', render));
 
-/* ---------- édition d'un film ---------- */
+/* ---------- édition ---------- */
 let cur = null;
 function seg(el, map, key){
-  el.innerHTML = Object.entries(map).map(([k, v]) => '<button type="button" data-v="' + k + '" aria-pressed="' + (cur[key] === k) + '">' + v + '</button>').join('');
+  el.innerHTML = Object.entries(map).map(([k, v]) => '<button type="button" data-v="' + k + '" aria-pressed="' + (cur[key] === k) + '">' + esc(v) + '</button>').join('');
   el.onclick = e => { const b = e.target.closest('button'); if(!b) return; cur[key] = b.dataset.v;
     el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if(key === 'status') $('lent-wrap').hidden = cur.status !== 'lent'; refreshJacket(); };
 }
 function rateUi(){
   const el = $('e-rate'); el.innerHTML = '';
   for(let i = 1; i <= 5; i++){
-    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', i + ' étoiles (cliquer à gauche pour une demie)');
-    b.textContent = '★';
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', i + ' étoiles (cliquer à gauche pour une demie)'); b.textContent = '★';
     b.onclick = e => { const r = b.getBoundingClientRect(); const half = e.clientX && (e.clientX - r.left) < r.width / 2; const v = half ? i - .5 : i;
-      cur.rating = cur.rating === v ? 0 : v; paintRate(); refreshJacket(); };
+      cur.rating = cur.rating === v ? 0 : v; paintRate(); };
     el.append(b);
   }
   const v = document.createElement('span'); v.className = 'val'; el.append(v);
@@ -376,64 +467,91 @@ function rateUi(){
 function paintRate(){
   const bs = $('e-rate').querySelectorAll('button');
   for(let i = 0; i < 5; i++){
-    const n = i + 1, b = bs[i];
-    b.style.color = cur.rating >= n ? 'var(--accent)' : '#3a3a50';
-    b.style.background = cur.rating >= n - .5 && cur.rating < n ? 'linear-gradient(90deg,var(--accent) 50%,#3a3a50 50%)' : 'none';
-    b.style.webkitBackgroundClip = b.style.backgroundClip = cur.rating >= n - .5 && cur.rating < n ? 'text' : '';
-    if(cur.rating >= n - .5 && cur.rating < n) b.style.color = 'transparent';
+    const n = i + 1, b = bs[i], half = cur.rating >= n - .5 && cur.rating < n;
+    b.style.background = half ? 'linear-gradient(90deg,var(--accent) 50%,#3a3a50 50%)' : 'none';
+    b.style.webkitBackgroundClip = b.style.backgroundClip = half ? 'text' : '';
+    b.style.color = half ? 'transparent' : (cur.rating >= n ? 'var(--accent)' : '#3a3a50');
   }
   $('e-rate').querySelector('.val').textContent = cur.rating ? String(cur.rating).replace('.', ',') + ' / 5' : 'Pas noté';
 }
 function refreshJacket(){ readForm(); $('e-jacket').innerHTML = jacketHtml(cur); }
 function readForm(){
   cur.title = $('e-title').value.trim(); cur.director = $('e-director').value.trim(); cur.year = $('e-year').value.trim();
-  cur.lentTo = $('e-lent').value.trim(); cur.publisher = $('e-publisher').value.trim(); cur.price = parsePrice($('e-price').value);
+  cur.lentTo = $('e-lent').value.trim(); cur.publisher = $('e-publisher').value.trim(); cur.price = parseNum($('e-price').value);
   cur.date = $('e-date').value; cur.shop = $('e-shop').value.trim(); cur.tag = $('e-tag').value;
   cur.quote = $('e-quote').value.trim(); cur.notes = $('e-notes').value.trim();
+  if(mode === 'games') cur.hours = parseNum($('e-hours').value);
 }
 function openFilm(id){
-  const f = id && films.find(x => x.id === id);
-  cur = f ? JSON.parse(JSON.stringify(f)) : {id:null, status:'owned', format:'uhd', edition:'simple', rating:0, tag:'none', date:new Date().toISOString().slice(0, 10)};
-  $('film-h').textContent = f ? 'Fiche du film' : 'Ajouter un film';
+  const c = M(), f = id && items().find(x => x.id === id);
+  cur = f ? JSON.parse(JSON.stringify(f)) : {id:null, status:'owned', format:c.defFormat, edition:Object.keys(c.editions)[0], rating:0, tag:'none', date:new Date().toISOString().slice(0, 10)};
+  if(mode === 'games'){ cur.support = cur.support || 'physique'; cur.progress = cur.progress || 'todo'; }
+  $('film-h').textContent = f ? (mode === 'games' ? 'Fiche du jeu' : 'Fiche du film') : 'Ajouter ' + c.un;
+  $('e-director-l').textContent = c.who; $('e-format-l').textContent = c.fmtLabel; $('e-notes-l').textContent = c.notesLabel;
+  $('e-publisher').placeholder = c.pubPh; $('e-quote').placeholder = c.quotePh;
+  fillSelect($('e-tag'), c.tags);
   $('e-title').value = cur.title || ''; $('e-director').value = cur.director || ''; $('e-year').value = cur.year || '';
   $('e-lent').value = cur.lentTo || ''; $('e-publisher').value = cur.publisher || ''; $('e-price').value = cur.price != null ? String(cur.price).replace('.', ',') : '';
-  $('e-date').value = cur.date || ''; $('e-shop').value = cur.shop || ''; $('e-tag').value = cur.tag || 'none';
-  $('e-quote').value = cur.quote || ''; $('e-notes').value = cur.notes || '';
+  $('e-date').value = cur.date || ''; $('e-shop').value = cur.shop || ''; $('e-tag').value = c.tags[cur.tag] ? cur.tag : 'none';
+  $('e-quote').value = cur.quote || ''; $('e-notes').value = cur.notes || ''; $('e-hours').value = cur.hours != null ? String(cur.hours).replace('.', ',') : '';
   $('lent-wrap').hidden = cur.status !== 'lent';
-  seg($('e-status'), STATUS, 'status'); seg($('e-format'), FORMATS, 'format'); seg($('e-edition'), EDITIONS, 'edition'); rateUi();
+  seg($('e-status'), STATUS, 'status'); seg($('e-format'), c.formats, 'format'); seg($('e-edition'), c.editions, 'edition');
+  if(mode === 'games'){ seg($('e-support'), SUPPORT, 'support'); seg($('e-progress'), PROGRESS, 'progress'); }
+  rateUi();
   $('e-delete').hidden = $('e-copy').hidden = !f;
-  $('tmdb-box').hidden = false; $('tmdb-res').innerHTML = ''; $('tmdb-q').value = f ? '' : ''; $('film-msg').textContent = '';
-  $('tmdb-hint').innerHTML = getKey() ? (f ? 'Tu peux relancer une recherche pour changer la jaquette.' : 'Tape un titre puis Entrée.') :
-    'Sans clé TMDB, remplis à la main. <a href="#" id="tmdb-set">Ajouter ma clé TMDB</a> pour avoir les jaquettes automatiquement.';
+  const key = mode === 'games' ? getKey(KEY_RAWG) : getKey(KEY_TMDB);
+  $('tmdb-l').textContent = c.searchLabel; $('tmdb-q').placeholder = c.searchPh;
+  $('tmdb-res').innerHTML = ''; $('tmdb-q').value = ''; $('film-msg').textContent = '';
+  $('tmdb-hint').innerHTML = key ? (f ? 'Tu peux relancer une recherche pour changer la jaquette.' : 'Tape un titre puis Entrée.') :
+    'Sans clé ' + (mode === 'games' ? 'RAWG' : 'TMDB') + ', remplis à la main et prends la jaquette en photo. <a href="#" id="tmdb-set">Ajouter ma clé</a> pour tout avoir automatiquement.';
   const ts = $('tmdb-set'); if(ts) ts.onclick = e => { e.preventDefault(); $('dlg-film').close(); openSettings(); };
   refreshJacket();
   $('dlg-film').showModal();
-  if(!f) (getKey() ? $('tmdb-q') : $('e-title')).focus();
+  if(!f) (key ? $('tmdb-q') : $('e-title')).focus({preventScroll:true});
+  else $('e-title').focus({preventScroll:true});
+  $('dlg-film').querySelector('.dlg-b').scrollTop = 0;
 }
 ['e-title', 'e-lent', 'e-tag'].forEach(id => $(id).addEventListener('input', refreshJacket));
 $('add').onclick = () => openFilm(null);
 $('e-save').onclick = () => {
   readForm();
   if(!cur.title){ $('film-msg').textContent = 'Il faut au moins un titre.'; $('e-title').focus(); return; }
-  if(cur.id){ const i = films.findIndex(x => x.id === cur.id); films[i] = cur; }
-  else { cur.id = uid(); cur.added = Date.now(); films.push(cur); }
+  const list = items();
+  if(cur.id){ const i = list.findIndex(x => x.id === cur.id); list[i] = cur; }
+  else { cur.id = uid(); cur.added = Date.now(); list.push(cur); }
   if(save()){ $('dlg-film').close(); render(); toast('« ' + cur.title + ' » rangé sur l\'étagère'); }
 };
 let delArm = 0;
 $('e-delete').onclick = () => {
   if(Date.now() - delArm > 3000){ delArm = Date.now(); $('e-delete').textContent = 'Confirmer ?'; setTimeout(() => $('e-delete').textContent = 'Supprimer', 3000); return; }
-  films = films.filter(x => x.id !== cur.id); save(); $('dlg-film').close(); render(); toast('Film retiré');
+  data[mode] = items().filter(x => x.id !== cur.id); save(); $('dlg-film').close(); render(); toast('Retiré de l\'étagère');
 };
 $('e-copy').onclick = async () => {
   readForm();
-  const txt = [cur.title, [cur.director, cur.year].filter(Boolean).join(' · '), cur.rating ? cur.rating + '/5' : '', cur.quote].filter(Boolean).join('\n');
-  try{ await navigator.clipboard.writeText(txt); toast('Copié : colle-le dans les Fiches vidéo-club'); }catch(e){ $('film-msg').textContent = txt; }
+  const txt = [cur.title, [cur.director, cur.year, mode === 'games' ? M().formats[cur.format] : ''].filter(Boolean).join(' · '), cur.rating ? String(cur.rating).replace('.', ',') + '/5' : '', cur.quote].filter(Boolean).join('\n');
+  try{ await navigator.clipboard.writeText(txt); toast('Copié : colle-le dans ton générateur de fiches'); }catch(e){ $('film-msg').textContent = txt; }
 };
 $('dlg-film').addEventListener('close', () => { $('e-delete').textContent = 'Supprimer'; });
 
-/* ---------- TMDB ---------- */
+/* ---------- photo de jaquette (réduite pour tenir dans le navigateur) ---------- */
+$('e-cover').onchange = async () => {
+  const file = $('e-cover').files[0]; if(!file) return;
+  try{
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const W = 300, H = 450, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const s = Math.max(W / img.width, H / img.height), w = img.width * s, h = img.height * s;
+    cv.getContext('2d').drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    URL.revokeObjectURL(url);
+    cur.poster = cv.toDataURL('image/jpeg', .78); refreshJacket();
+  }catch(e){ $('film-msg').textContent = 'Image illisible, essaie une autre photo.'; }
+  $('e-cover').value = '';
+};
+$('e-cover-x').onclick = () => { cur.poster = null; refreshJacket(); };
+
+/* ---------- recherche TMDB (films) et RAWG (jeux) ---------- */
 const IMG = 'https://image.tmdb.org/t/p/';
-async function tmdb(path, params = {}, key = getKey()){
+async function tmdb(path, params = {}, key = getKey(KEY_TMDB)){
   const u = new URL('https://api.themoviedb.org/3' + path);
   for(const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
   const opt = {headers:{accept:'application/json'}};
@@ -443,58 +561,105 @@ async function tmdb(path, params = {}, key = getKey()){
   if(!r.ok) throw new Error('TMDB indisponible (' + r.status + ')');
   return r.json();
 }
-async function searchTmdb(){
+async function rawg(path, params = {}, key = getKey(KEY_RAWG)){
+  const u = new URL('https://api.rawg.io/api' + path);
+  for(const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  u.searchParams.set('key', key);
+  const r = await fetch(u);
+  if(r.status === 401 || r.status === 403) throw new Error('Clé RAWG refusée');
+  if(!r.ok) throw new Error('RAWG indisponible (' + r.status + ')');
+  return r.json();
+}
+function rawgImg(u){ return u ? u.replace('/media/', '/media/resize/420/-/') : null; }
+const PLATFORM_MAP = [[/playstation 5/i, 'ps5'], [/playstation 4/i, 'ps4'], [/xbox series/i, 'xsx'], [/xbox one/i, 'xone'], [/switch 2/i, 'switch2'], [/nintendo switch/i, 'switch'], [/^pc$/i, 'pc']];
+function resultRow(id, img, title, year, sub, desc){
+  return '<div class="res">' + (img ? '<img src="' + esc(img) + '" alt="">' : '<div class="ph"></div>') +
+    '<div><b>' + esc(title) + '</b> <span class="hint">' + esc(year) + (sub ? ' · ' + esc(sub) : '') + '</span><p>' + esc(desc) + '</p></div>' +
+    '<button type="button" class="btn small primary" data-id="' + id + '">Choisir</button></div>';
+}
+async function search(){
   const q = $('tmdb-q').value.trim(); if(!q) return;
-  if(!getKey()){ $('tmdb-hint').innerHTML = 'Ajoute d\'abord ta clé dans <b>Réglages TMDB</b>.'; return; }
+  const games = mode === 'games';
+  if(!getKey(games ? KEY_RAWG : KEY_TMDB)){ $('tmdb-hint').innerHTML = 'Ajoute d\'abord ta clé dans <b>Réglages des jaquettes</b>.'; return; }
   $('tmdb-hint').textContent = 'Recherche…'; $('tmdb-res').innerHTML = '';
   try{
-    const d = await tmdb('/search/movie', {query:q, language:'fr-FR', include_adult:'false'});
-    const res = (d.results || []).slice(0, 8);
-    $('tmdb-hint').textContent = res.length ? 'Choisis le bon film :' : 'Aucun résultat, essaie un autre titre (ou le titre original).';
-    $('tmdb-res').innerHTML = res.map(m =>
-      '<div class="res">' + (m.poster_path ? '<img src="' + IMG + 'w92' + m.poster_path + '" alt="">' : '<div class="ph"></div>') +
-      '<div><b>' + esc(m.title) + '</b> <span class="hint">' + esc((m.release_date || '').slice(0, 4)) + (m.original_title && m.original_title !== m.title ? ' · ' + esc(m.original_title) : '') + '</span><p>' + esc(m.overview) + '</p></div>' +
-      '<button type="button" class="btn small primary" data-id="' + m.id + '">Choisir</button></div>').join('');
-  }catch(e){ $('tmdb-hint').textContent = e.message + (e.message.includes('refusée') ? ' : vérifie-la dans Réglages TMDB.' : '. Tu peux remplir à la main.'); }
+    let rows;
+    if(games){
+      const d = await rawg('/games', {search:q, page_size:'8'});
+      rows = (d.results || []).map(g => resultRow(g.id, rawgImg(g.background_image), g.name, (g.released || '').slice(0, 4), (g.platforms || []).map(p => p.platform.name).slice(0, 4).join(', '), (g.genres || []).map(x => x.name).join(', ')));
+    } else {
+      const d = await tmdb('/search/movie', {query:q, language:'fr-FR', include_adult:'false'});
+      rows = (d.results || []).slice(0, 8).map(m => resultRow(m.id, m.poster_path ? IMG + 'w92' + m.poster_path : null, m.title, (m.release_date || '').slice(0, 4), m.original_title !== m.title ? m.original_title : '', m.overview));
+    }
+    $('tmdb-hint').textContent = rows.length ? 'Choisis le bon :' : 'Aucun résultat, essaie un autre titre (ou le titre original).';
+    $('tmdb-res').innerHTML = rows.join('');
+  }catch(e){ $('tmdb-hint').textContent = e.message + (e.message.includes('refusée') ? ' : vérifie-la dans les Réglages.' : '. Tu peux remplir à la main.'); }
 }
-$('tmdb-go').onclick = searchTmdb;
-$('tmdb-q').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); searchTmdb(); } });
+$('tmdb-go').onclick = search;
+$('tmdb-q').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); search(); } });
 $('tmdb-res').addEventListener('click', async e => {
   const b = e.target.closest('button[data-id]'); if(!b) return;
   b.disabled = true; b.textContent = '…';
   try{
-    const m = await tmdb('/movie/' + b.dataset.id, {language:'fr-FR', append_to_response:'credits'});
-    const dir = (m.credits && m.credits.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
-    $('e-title').value = m.title || ''; $('e-year').value = (m.release_date || '').slice(0, 4); $('e-director').value = dir;
-    cur.poster = m.poster_path ? IMG + 'w342' + m.poster_path : null; cur.tmdbId = m.id; cur.originalTitle = m.original_title || '';
-    cur.runtime = m.runtime || null; cur.genres = (m.genres || []).map(g => g.name);
+    if(mode === 'games'){
+      const g = await rawg('/games/' + b.dataset.id);
+      $('e-title').value = g.name || ''; $('e-year').value = (g.released || '').slice(0, 4);
+      $('e-director').value = (g.developers || []).map(x => x.name).slice(0, 2).join(', ');
+      if(!$('e-publisher').value) $('e-publisher').value = (g.publishers || []).map(x => x.name)[0] || '';
+      cur.poster = rawgImg(g.background_image); cur.rawgId = g.id; cur.genres = (g.genres || []).map(x => x.name);
+      if(!cur.id){ const names = (g.platforms || []).map(p => p.platform.name); for(const [re, k] of PLATFORM_MAP) if(names.some(n => re.test(n))){ cur.format = k; break; } seg($('e-format'), M().formats, 'format'); }
+    } else {
+      const m = await tmdb('/movie/' + b.dataset.id, {language:'fr-FR', append_to_response:'credits'});
+      $('e-title').value = m.title || ''; $('e-year').value = (m.release_date || '').slice(0, 4);
+      $('e-director').value = (m.credits && m.credits.crew || []).filter(c => c.job === 'Director').map(c => c.name).join(', ');
+      cur.poster = m.poster_path ? IMG + 'w342' + m.poster_path : null; cur.tmdbId = m.id; cur.originalTitle = m.original_title || '';
+      cur.runtime = m.runtime || null; cur.genres = (m.genres || []).map(g => g.name);
+    }
     $('tmdb-res').innerHTML = ''; $('tmdb-hint').textContent = 'Infos récupérées ✔ Complète la partie collection et ton avis.';
-    const dup = films.find(f => f.tmdbId === m.id && f.id !== cur.id);
-    if(dup) $('film-msg').textContent = 'Attention : « ' + dup.title + ' » est déjà dans ta liste (' + (FORMATS[dup.format] || '') + '). Tu peux l\'ajouter quand même pour une autre édition.';
+    const dup = items().find(f => f.id !== cur.id && ((cur.tmdbId && f.tmdbId === cur.tmdbId) || (cur.rawgId && f.rawgId === cur.rawgId)));
+    if(dup) $('film-msg').textContent = 'Attention : « ' + dup.title + ' » est déjà dans ta liste (' + (M().formats[dup.format] || '') + '). Tu peux l\'ajouter quand même pour une autre édition ou plateforme.';
     refreshJacket();
   }catch(err){ $('tmdb-hint').textContent = err.message; b.disabled = false; b.textContent = 'Choisir'; }
 });
 
 /* ---------- réglages ---------- */
-function openSettings(){ $('s-key').value = getKey(); $('s-msg').textContent = ''; $('dlg-settings').showModal(); }
+function openSettings(){ $('s-key').value = getKey(KEY_TMDB); $('s-rawg').value = getKey(KEY_RAWG); $('s-msg').textContent = $('s-rawg-msg').textContent = ''; $('dlg-settings').showModal(); }
 $('open-settings').onclick = openSettings;
 $('s-test').onclick = async () => {
   const k = $('s-key').value.trim(); if(!k){ $('s-msg').textContent = 'Colle ta clé d\'abord.'; return; }
   $('s-msg').textContent = 'Test…';
   try{ await tmdb('/configuration', {}, k); $('s-msg').textContent = 'Ça marche ! Pense à enregistrer.'; }catch(e){ $('s-msg').textContent = e.message; }
 };
-$('s-save').onclick = () => { try{ localStorage.setItem(KEY_TMDB, $('s-key').value.trim()); }catch(e){} $('dlg-settings').close(); toast('Clé TMDB enregistrée'); };
-$('s-clear').onclick = () => { try{ localStorage.removeItem(KEY_TMDB); }catch(e){} $('s-key').value = ''; $('s-msg').textContent = 'Clé effacée.'; };
+$('s-rawg-test').onclick = async () => {
+  const k = $('s-rawg').value.trim(); if(!k){ $('s-rawg-msg').textContent = 'Colle ta clé d\'abord.'; return; }
+  $('s-rawg-msg').textContent = 'Test…';
+  try{ await rawg('/games', {search:'zelda', page_size:'1'}, k); $('s-rawg-msg').textContent = 'Ça marche ! Pense à enregistrer.'; }catch(e){ $('s-rawg-msg').textContent = e.message; }
+};
+$('s-save').onclick = () => { try{ localStorage.setItem(KEY_TMDB, $('s-key').value.trim()); localStorage.setItem(KEY_RAWG, $('s-rawg').value.trim()); }catch(e){} $('dlg-settings').close(); toast('Clés enregistrées'); };
+$('s-clear').onclick = () => { try{ localStorage.removeItem(KEY_TMDB); localStorage.removeItem(KEY_RAWG); }catch(e){} $('s-key').value = $('s-rawg').value = ''; $('s-msg').textContent = 'Clés effacées.'; };
 
 /* ---------- sauvegarde / import ---------- */
-$('open-io').onclick = () => { $('io-msg').textContent = ''; $('io-file').value = ''; $('dlg-io').showModal(); };
-$('io-json').onclick = () => { download('videoclub-ratedm-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({app:'ratedm-videoclub', version:1, films}, null, 1), 'application/json'); };
-const CSV_COLS = [['title','Titre'],['director','Réalisateur'],['year','Année'],['status','Statut'],['format','Format'],['edition','Édition'],['publisher','Éditeur'],['price','Prix'],['date','Date achat'],['shop','Acheté où'],['lentTo','Prêté à'],['rating','Note'],['tag','Étiquette'],['quote','Avis'],['notes','Notes']];
+$('open-io').onclick = () => {
+  $('io-msg').textContent = ''; $('io-file').value = '';
+  $('io-hint').textContent = 'Accepte une sauvegarde .json de cette appli (films et jeux), ou un .csv importé dans l\'étagère « ' + (mode === 'games' ? 'Jeux vidéo' : 'Films') + ' » (par exemple l\'export de la Bibliothèque des Fiches vidéo-club). Les doublons ne sont pas ajoutés.';
+  $('dlg-io').showModal();
+};
+$('io-json').onclick = () => { download('videoclub-ratedm-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({app:'ratedm-videoclub', version:2, films:data.films, games:data.games}, null, 1), 'application/json'); };
+const CSV_COLS = {
+  films:[['title','Titre'],['director','Réalisateur'],['year','Année'],['status','Statut'],['format','Format'],['edition','Édition'],['publisher','Éditeur'],['price','Prix'],['date','Date achat'],['shop','Acheté où'],['lentTo','Prêté à'],['rating','Note'],['tag','Étiquette'],['quote','Avis'],['notes','Notes']],
+  games:[['title','Titre'],['director','Studio'],['year','Année'],['status','Statut'],['format','Plateforme'],['support','Support'],['edition','Édition'],['publisher','Éditeur'],['price','Prix'],['date','Date achat'],['shop','Acheté où'],['lentTo','Prêté à'],['progress','Progression'],['hours','Heures'],['rating','Note'],['tag','Étiquette'],['quote','Avis'],['notes','Notes']]
+};
 function csvCell(v){ v = v == null ? '' : String(v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function labelOf(k, v){
+  const c = M(), maps = {status:STATUS, format:c.formats, edition:c.editions, tag:c.tags, support:SUPPORT, progress:PROGRESS};
+  if(maps[k]) return v && maps[k][v] ? (k === 'tag' && v === 'none' ? '' : maps[k][v]) : '';
+  if(['price', 'rating', 'hours'].includes(k)) return v ? String(v).replace('.', ',') : '';
+  return v;
+}
 $('io-csv').onclick = () => {
-  const label = (k, v) => k === 'status' ? STATUS[v] : k === 'format' ? FORMATS[v] : k === 'edition' ? EDITIONS[v] : k === 'tag' ? TAGS[v] : k === 'price' && v != null ? String(v).replace('.', ',') : k === 'rating' && v ? String(v).replace('.', ',') : v;
-  const rows = [CSV_COLS.map(c => c[1]).join(';')].concat(films.map(f => CSV_COLS.map(([k]) => csvCell(label(k, f[k]))).join(';')));
-  download('videoclub-ratedm.csv', '﻿' + rows.join('\r\n'), 'text/csv;charset=utf-8');
+  const cols = CSV_COLS[mode];
+  const rows = [cols.map(c => c[1]).join(';')].concat(items().map(f => cols.map(([k]) => csvCell(labelOf(k, f[k]))).join(';')));
+  download('videoclub-ratedm-' + mode + '.csv', '﻿' + rows.join('\r\n'), 'text/csv;charset=utf-8');
 };
 function parseCsv(text){
   text = text.replace(/^﻿/, '');
@@ -512,45 +677,54 @@ function parseCsv(text){
   return rows.filter(r => r.some(x => x.trim()));
 }
 function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
-function rev(map, v){ const n = norm(v); for(const [k, l] of Object.entries(map)) if(norm(l) === n || k === n) return k; return null; }
+function rev(map, v){ const n = norm(v); if(!n) return null; for(const [k, l] of Object.entries(map)) if(norm(l) === n || k === n) return k; return null; }
 function fromCsv(rows){
-  const head = rows[0].map(norm);
+  const c = M(), head = rows[0].map(norm);
   const find = (...names) => head.findIndex(h => names.some(n => h === norm(n) || h.startsWith(norm(n))));
-  const idx = {title:find('titre','title','film'), director:find('realisateur','director'), year:find('annee','year'), info:find('info'),
-    status:find('statut','status'), format:find('format'), edition:find('edition'), publisher:find('editeur','publisher'), price:find('prix','price'),
-    date:find('dateachat','date'), shop:find('achete'), lentTo:find('prete'), rating:find('note','rating','etoiles'), tag:find('etiquette','tag'),
-    quote:find('avis','citation','quote'), notes:find('notes')};
+  const idx = {title:find('titre','title','film','jeu'), director:find('realisateur','director','studio','developpeur'), year:find('annee','year'), info:find('info'),
+    status:find('statut','status'), format:find('format','plateforme','console'), support:find('support'), edition:find('edition'), publisher:find('editeur','publisher'),
+    price:find('prix','price'), date:find('dateachat','date'), shop:find('achete'), lentTo:find('prete'), progress:find('progression'), hours:find('heures','temps'),
+    rating:find('note','rating','etoiles'), tag:find('etiquette','tag'), quote:find('avis','citation','quote'), notes:find('notes')};
   if(idx.title < 0) throw new Error('Colonne « Titre » introuvable dans le CSV');
   return rows.slice(1).map(r => {
     const g = k => idx[k] >= 0 ? (r[idx[k]] || '').trim() : '';
     let director = g('director'), year = g('year');
-    if(!director && !year && g('info')){ const p = g('info').split(/\s*[·•|-]\s*/); for(const x of p){ if(/^\d{4}$/.test(x)) year = x; else if(x) director = director || x; } }
+    if(!director && !year && g('info')){ for(const x of g('info').split(/\s*[·•|-]\s*/)){ if(/^\d{4}$/.test(x)) year = x; else if(x) director = director || x; } }
     const rating = parseFloat(g('rating').replace(',', '.').replace(/[^\d.]/g, ''));
-    return {title:g('title'), director, year, status:rev(STATUS, g('status')) || 'owned', format:rev(FORMATS, g('format')) || 'br',
-      edition:rev(EDITIONS, g('edition')) || 'simple', publisher:g('publisher'), price:parsePrice(g('price')), date:g('date'), shop:g('shop'),
-      lentTo:g('lentTo'), rating:isFinite(rating) ? Math.min(5, Math.round(rating * 2) / 2) : 0, tag:rev(TAGS, g('tag')) || 'none', quote:g('quote'), notes:g('notes')};
+    const f = {title:g('title'), director, year, status:rev(STATUS, g('status')) || 'owned', format:rev(c.formats, g('format')) || c.defFormat,
+      edition:rev(c.editions, g('edition')) || Object.keys(c.editions)[0], publisher:g('publisher'), price:parseNum(g('price')), date:g('date'), shop:g('shop'),
+      lentTo:g('lentTo'), rating:isFinite(rating) ? Math.min(5, Math.round(rating * 2) / 2) : 0, tag:rev(c.tags, g('tag')) || 'none', quote:g('quote'), notes:g('notes')};
+    if(mode === 'games'){ f.support = rev(SUPPORT, g('support')) || 'physique'; f.progress = rev(PROGRESS, g('progress')) || 'todo'; f.hours = parseNum(g('hours')); }
+    return f;
   }).filter(f => f.title);
+}
+function merge(m, list){
+  const k = f => norm(f.title) + '|' + (f.year || '') + '|' + (f.format || '');
+  const seen = new Set(data[m].map(k)); let added = 0;
+  for(const f of list){
+    if(!f || !f.title || seen.has(k(f))) continue;
+    seen.add(k(f)); data[m].push(Object.assign({status:'owned', rating:0, tag:'none'}, f, {id:uid(), added:f.added || Date.now() - added})); added++;
+  }
+  save(m); return added;
 }
 $('io-file').onchange = async () => {
   const file = $('io-file').files[0]; if(!file) return;
   try{
-    const text = await file.text(); let list;
-    if(/\.json$/i.test(file.name) || text.trim().startsWith('{') || text.trim().startsWith('[')){
-      const d = JSON.parse(text); list = Array.isArray(d) ? d : d.films; if(!Array.isArray(list)) throw new Error('Fichier non reconnu');
-    } else list = fromCsv(parseCsv(text));
-    const seen = new Set(films.map(f => norm(f.title) + '|' + (f.year || '') + '|' + (f.format || '')));
-    let added = 0;
-    for(const f of list){
-      const k = norm(f.title) + '|' + (f.year || '') + '|' + (f.format || '');
-      if(!f.title || seen.has(k)) continue;
-      seen.add(k); films.push(Object.assign({status:'owned', format:'br', edition:'simple', rating:0, tag:'none'}, f, {id:uid(), added:f.added || Date.now() - added})); added++;
-    }
-    save(); render();
-    $('io-msg').textContent = added + ' film' + (added > 1 ? 's' : '') + ' importé' + (added > 1 ? 's' : '') + (list.length - added ? ', ' + (list.length - added) + ' déjà présent(s) ignoré(s)' : '') + '.';
+    const text = await file.text(), t = text.trim(); let msg = [];
+    if(/\.json$/i.test(file.name) || t.startsWith('{') || t.startsWith('[')){
+      const d = JSON.parse(text);
+      if(Array.isArray(d)) msg.push(plural(merge(mode, d)) + ' importé(s)');
+      else {
+        if(!Array.isArray(d.films) && !Array.isArray(d.games)) throw new Error('Fichier non reconnu');
+        if(Array.isArray(d.films)) msg.push(plural(merge('films', d.films), MODES.films) + ' importé(s)');
+        if(Array.isArray(d.games)) msg.push(plural(merge('games', d.games), MODES.games) + ' importé(s)');
+      }
+    } else msg.push(plural(merge(mode, fromCsv(parseCsv(text)))) + ' importé(s)');
+    render(); $('io-msg').textContent = msg.join(', ') + '. Les doublons ont été ignorés.';
   }catch(e){ $('io-msg').textContent = 'Import impossible : ' + e.message; }
 };
 
-load(); render();
+loadAll(); setMode(mode);
 </script>
 </body>
 </html>
